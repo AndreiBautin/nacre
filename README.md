@@ -40,7 +40,7 @@ Mercury ripples with moving silver reflections; Aurora flows in teal and violet.
 Both animate while the fluid is paused. The camera and particle state stay still.
 Reduced motion holds the finish still. Chrome, Gold, Glass and Pearl remain available.
 
-Slime is the default: soft elastic particles gently squish and jiggle while
-playing. Pause holds the shape; frozen regions stay pinned. Pulling updates
+Slime is the default: translucent, viscous particles sag and settle under their own
+weight. Pause holds the shape; frozen regions stay pinned. Pulling updates
 the elastic resting shape, so edits do not snap back. The camera stays put.
-Reduced motion disables automatic playback.
+There is no repeating idle deformation. Reduced motion disables automatic playback.

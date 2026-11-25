@@ -75,7 +75,7 @@ test('Slime deforms real particles, retains its form, and keeps frozen anchors e
   initial[3] = 1;
   engine.load(initial);
   engine.brush.active = false;
-  const slime = { ...settings, material: 'slime' as const };
+  const slime = { ...settings, material: 'slime' as const, gravity: true };
   const before = await engine.capture(slime, 320, 240);
   for (let frame = 1; frame <= 120; frame++)
     engine.draw({ ...slime, time: frame / 60 }, 1 / 60, true);
@@ -128,6 +128,45 @@ test('Slime remembers a pulled edit instead of snapping back to its loaded shape
   for (let frame = 1; frame <= 100; frame++)
     engine.draw({ ...slime, time: frame / 60 }, 1 / 60, true);
   expect((await engine.readParticles())[0]).toBeGreaterThan(0.25);
+  expect(errors).toEqual([]);
+}, 30000);
+
+test('Slime settles from supplied energy and has no time-driven breathing', async () => {
+  const initial = new Float32Array([0, 0, 0, 0, 0.2, 0.1, 0, 0]);
+  const run = async (timeOffset: number) => {
+    engine.load(initial);
+    engine.brush.active = false;
+    let earlyEnergy = 0;
+    for (let frame = 1; frame <= 120; frame++) {
+      engine.draw(
+        { ...settings, material: 'slime', time: timeOffset + frame / 60 },
+        1 / 60,
+        true,
+      );
+      if (frame === 20) {
+        const p = await engine.readParticles();
+        earlyEnergy =
+          8 * (p[0]! ** 2 + p[1]! ** 2 + p[2]! ** 2) +
+          p[4]! ** 2 +
+          p[5]! ** 2 +
+          p[6]! ** 2;
+      }
+    }
+    return { particles: await engine.readParticles(), earlyEnergy };
+  };
+  const first = await run(0),
+    otherTime = await run(500);
+  expect(otherTime.particles).toEqual(first.particles);
+  const p = first.particles;
+  const remainingEnergy =
+    8 * (p[0]! ** 2 + p[1]! ** 2 + p[2]! ** 2) +
+    p[4]! ** 2 +
+    p[5]! ** 2 +
+    p[6]! ** 2;
+  expect(remainingEnergy).toBeLessThan(first.earlyEnergy * 0.3);
+  expect(
+    Math.hypot(first.particles[0]!, first.particles[1]!, first.particles[2]!),
+  ).toBeLessThan(0.03);
   expect(errors).toEqual([]);
 }, 30000);
 

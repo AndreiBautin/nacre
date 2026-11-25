@@ -9,7 +9,7 @@ Prioritize silent failures: unbounded allocations, malformed imports, frozen
 anchor drift, save round trips, and history correctness. Browser QA must
 exercise actual GPU rendering and interaction on the user's machine.
 
-The current suite has 75 checks across config, project/storage, gesture, and
+The current suite has 76 checks across config, project/storage, gesture, and
 GPU test files. The GPU suite uses the production WGSL and render adapter via
 Dawn's Node bindings. It fails if no GPU adapter exists; CI installs software
 Vulkan rather than silently skipping graphics tests. Render artifacts are
@@ -40,3 +40,7 @@ bounded, a frozen anchor must stay exact, Pause must hold all particles, and a
 pulled edit must remain in its new region rather than snap back. GPU-rendered
 before/after frames are written to artifacts/. Browser interaction was not
 rechecked for this change to avoid reactivating screen capture on the desktop.
+
+Slime also compares trajectories at unrelated presentation times: geometry must
+be identical. A supplied impulse must lose total kinetic plus elastic energy,
+so a recurring clock-driven wave cannot regress unnoticed.

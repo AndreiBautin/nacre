@@ -22,3 +22,5 @@
 - New workspaces start with the fold preset and slime material. Never change a restored project to match a new visual default. The legacy ribbon preset keeps its original geometry; the new folded ribbon uses the fold key.
 
 - Slime uses elastic particle physics while playing, including on startup. Pause holds its actual particles still. Other animated finishes use shading. Never auto-orbit the camera; frozen anchors stay exact. Keep legacy material indices stable.
+
+- Slime must settle naturally: no time-dependent force, scaling, or procedural whole-body displacement. Keep it viscous and translucent.

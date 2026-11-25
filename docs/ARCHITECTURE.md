@@ -61,10 +61,13 @@ readback buffer, avoiding reliance on the canvas swapchain lifetime.
 ## Slime behavior
 
 `platform/gpu.ts` keeps an elastic rest-particle buffer initialized from loaded
-positions. `platform/shaders.ts` adds a damped spring toward a coherent squish
-field to the neighbor solver for Slime. Pull and split also update rest anchors,
+positions. `platform/shaders.ts` adds a weak elastic return, stronger
+damping and gravity to the neighbor solver for Slime, with no clock-driven
+position changes. Pull and split also update rest anchors,
 so edited volumes keep their new form. Frozen particles return before any
 integration. Saving still serializes actual positions; loading rebases elastic
-memory there. The material never moves the camera or substitutes a fixed mesh.
+memory there. Thickness-dependent refraction, absorption and scattering give
+the gel its translucent body. The material never moves the camera or substitutes
+a fixed mesh.
 `ui/app.ts` starts Slime playback unless reduced motion is set; Pause stops the
 solver, and an explicit `?material=slime` link selects it for an existing project.

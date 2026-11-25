@@ -2,7 +2,8 @@
 
 NACRE | Liquid Sculpture Studio. A dark navy gallery, an editable folded ribbon,
 and Slime as the default finish. Mercury moves through rippling silver
-reflections; Aurora flows in teal and violet. Slime gently deforms the actual particle body while playing. Mercury and
+reflections; Aurora flows in teal and violet. Slime is translucent and viscous: it settles under its own weight without a
+repeating whole-body wave. Mercury and
 Aurora only animate their finish. The camera remains still. Classic finishes, saved projects
 and legacy backups remain compatible. This direction supersedes earlier names,
 lighting, materials and defaults below.

@@ -774,6 +774,7 @@ async function initialize(): Promise<void> {
     }
     if (new URLSearchParams(location.search).get('material') === 'slime') {
       studio.project.material = 'slime';
+      studio.project.gravity = true;
       studio.engine.rebaseElastic();
       changed();
     }

@@ -83,10 +83,8 @@ export const simulationShader =
   if (total > 0.0) { force += (averageV / total - v) * ${VISCOSITY}.0; }
   if (u.right.w > 5.5) {
     let rest=elasticRest[id.x].p.xyz;
-    let t=u.up.w;
-    let pulse=sin(t*1.1);
-    let elasticGoal=vec3f(rest.x*(1.0+.055*pulse)+.075*sin(rest.y*2.3+t*1.3),rest.y*(1.0-.11*pulse)+.045*sin(rest.x*2.0+t*1.1),rest.z*(1.0+.055*pulse)+.05*cos(rest.y*2.0+t*1.15));
-    force=force*.12+(elasticGoal-p)*${SLIME_STIFFNESS}.0-v*${SLIME_DAMPING}.0;
+    // No clock-driven displacement: weight, neighbors and the hand supply energy.
+    force=force*.08+vec3f(0,-${GRAVITY}*.92*u.a.z,0)+(rest-p)*${SLIME_STIFFNESS}.0-v*${SLIME_DAMPING}.0;
   }
   v = (v + clamp(force, vec3f(-100), vec3f(100)) * dt) * exp(-${DAMPING} * dt);
   if (u.action.x > .5 && weight > 0.0) {
@@ -267,11 +265,18 @@ fn shade(uv:vec2f)->vec3f {
       let light=.36+.64*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
       col=tint*light+environment(reflect(rd,flowed),.24)*.38+vec3f(.08,.34,.36)*shimmer;
     } else {
-      let light=.3+.7*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
-      let fresnel=.045+.955*pow(1.0-nv,5.0);
-      let mint=mix(vec3f(.055,.29,.25),vec3f(.32,.67,.46),smoothstep(-.8,.9,p.y));
-      let scatter=pow(max(0.0,dot(-rd,normalize(vec3f(.8,-.4,-1)))),3.0)*.16;
-      col=mint*light+environment(reflected,.16)*(.22+fresnel*.6)+vec3f(.12,.35,.24)*scatter;
+      let inside=refract(rd,n,1.0/1.35);
+      var thickness=.035;
+      for(var k=0;k<44;k++){if(density(p+inside*thickness)<iso){break;}thickness+=.035;}
+      let exitPoint=p+inside*thickness;
+      var transmitted=refract(inside,-normalAt(exitPoint),1.35);
+      if(length(transmitted)<.01){transmitted=reflect(inside,-normalAt(exitPoint));}
+      let absorption=exp(-vec3f(1.2,.30,.85)*thickness*1.8);
+      let behind=background(exitPoint+transmitted*.03,transmitted)*absorption;
+      let light=.48+.52*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
+      let body=vec3f(.08,.42,.20)*(1.0-exp(-thickness*4.0))*light;
+      let fresnel=.022+.978*pow(1.0-nv,5.0);
+      col=mix(behind*.8+body,environment(reflected,.30),fresnel)+environment(reflected,.3)*.025;
     }
     col *= .85 + .15*smoothstep(-1.3,.1,p.y);
     if(u.settings.x<.5 && (u.a.w==3.0 || u.a.w==4.0)){

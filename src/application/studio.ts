@@ -33,7 +33,7 @@ export class Studio {
       updatedAt: services.now(),
       preset: 'fold',
       material: 'slime',
-      gravity: false,
+      gravity: true,
       camera: { yaw: 0.35, pitch: 0.23, distance: 6.4 },
       light: 1,
     };
