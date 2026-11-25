@@ -1,5 +1,16 @@
 # User-directed visual revision
 
+## Current direction — 2026-11-25
+
+CONSTRUCT is the approved name, paired with "Liquid sculpture studio". The
+Matrix identity moves to the personal portfolio. This studio now uses a neutral
+cool gray environment, broad white softboxes, a matte pedestal and charcoal
+floating controls. No code rain, green grid or neon stage ring remains. Keep all
+simulation, storage, import compatibility, editing and capture behavior.
+
+The earlier notes below are retained as design history and are superseded by
+this section where they differ.
+
 This revision supersedes conflicting visual/name/preset details in the original
 questionnaire and plan. The overall delivery goal remains a verified public
 deployment opened on the left monitor.

@@ -1,4 +1,6 @@
-# CONSTRUCT (working title)
+# CONSTRUCT
+
+Liquid sculpture studio.
 
 A cinematic liquid sculpture studio. Pull reflective liquid into new forms,
 split and merge droplets, pin selected regions, and capture a clean 4K image.
@@ -14,10 +16,10 @@ The shape is particle state, not a fixed mesh: a GPU density field turns pieces
 back into one surface when they meet. Four materials and six editable starting
 sculptures share the solver. Pause, undo, and selectively freeze to compose a moment.
 
-The Matrix-inspired scene fills the viewport; panels float above it. Use F for
-browser fullscreen and H to hide or restore the controls. The current draft
-sculptures are Sentinel, Bonsai, Serpent, Phoenix, Oracle, and Impossible Knot.
-Their selection and the replacement name remain open for design review.
+The neutral gray gallery fills the viewport, with broad white softboxes and a
+matte pedestal; controls float above it. Use F for browser fullscreen and H to
+hide or restore controls. Starting sculptures are Sentinel, Bonsai, Serpent,
+Phoenix, Oracle, and Impossible Knot.
 
 Projects stay in this browser's IndexedDB. Export a `.construct` backup to keep a
 portable copy; clearing browser storage removes local projects. Local preview

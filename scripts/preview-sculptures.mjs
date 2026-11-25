@@ -46,6 +46,22 @@ try {
     const image = new PNG({ width: 1024, height: 1024 });
     image.data = Buffer.from(pixels);
     writeFileSync(`artifacts/concepts/${concept}.png`, PNG.sync.write(image));
+    if (concept === 'knot') {
+      const gold = new PNG({ width: 1024, height: 1024 });
+      gold.data = Buffer.from(
+        await engine.capture(
+          {
+            camera: { yaw: 0.24, pitch: 0.13, distance: 5.6 },
+            material: 'gold',
+            gravity: false,
+            light: 1,
+          },
+          1024,
+          1024,
+        ),
+      );
+      writeFileSync('artifacts/concepts/knot-gold.png', PNG.sync.write(gold));
+    }
     const thumbnail = new PNG({ width: 256, height: 192 });
     thumbnail.data = Buffer.from(
       await engine.capture(

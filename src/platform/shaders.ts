@@ -146,62 +146,33 @@ fn normalAt(p:vec3f)->vec3f {
   return gradient/max(length(gradient),.00001);
 }
 fn environment(d: vec3f, rough: f32) -> vec3f {
-  var col = mix(vec3f(.007,.022,.014), vec3f(.10,.16,.12), smoothstep(-.3, .9, d.y));
-  let a = normalize(vec3f(-.8, .8, .8));
-  let b = normalize(vec3f(1.0, .25, -.7));
-  let c = normalize(vec3f(.2, .8, -1.0));
-  col += vec3f(.8,1.0,.88) * pow(max(0.0,dot(d,a)), mix(90.0,12.0,rough)) * 5.5;
-  col += vec3f(.06,1.0,.23) * pow(max(0.0,dot(d,b)), mix(150.0,20.0,rough)) * 4.0;
-  col += vec3f(.7,.95,.85) * pow(max(0.0,dot(d,c)), mix(110.0,15.0,rough)) * 3.5;
-  let top = max(.03, abs(d.y));
-  let soft = .035 + rough * .2;
-  let strip = (1.0-smoothstep(.18,.18+soft,abs(d.x/top+.55))) * (1.0-smoothstep(.9,.9+soft,abs(d.z/top-.1))) * smoothstep(.05,.15,d.y);
-  col += vec3f(.86,1.0,.9) * strip * 4.0;
-  return col * u.eye.w;
-}
-fn hash21(p:vec2f)->f32{return fract(sin(dot(p,vec2f(127.1,311.7)))*43758.5453);}
-fn codeRain(p:vec2f)->vec3f{
-  let uv=p*vec2f(2.9,3.8);
-  let cell=floor(uv);
-  let local=fract(uv);
-  let column=hash21(vec2f(cell.x,3.0));
-  let shift=floor(u.up.w*(.5+column));
-  let glyph=u32(hash21(cell+vec2f(0,shift))*8.0)%8u;
-  let patterns=array<u32,8>(31599u,29850u,29431u,29647u,23497u,31183u,31215u,29257u);
-  let x=u32(clamp(floor(local.x*4.0),0.0,3.0));
-  let y=u32(clamp(floor(local.y*6.0),0.0,5.0));
-  var ink=0.0;
-  if(x<3u&&y<5u){ink=f32((patterns[glyph]>>(y*3u+x))&1u);}
-  let inset=fract(local*vec2f(4,6));
-  ink*=smoothstep(.04,.20,inset.x)*(1.0-smoothstep(.78,.96,inset.x));
-  ink*=smoothstep(.04,.20,inset.y)*(1.0-smoothstep(.78,.96,inset.y));
-  let phase=fract(p.y*.095+column+u.up.w*(.025+column*.015));
-  let trail=pow(phase,5.0);
-  let head=pow(phase,45.0);
-  let enabled=step(.23,column);
-  return (vec3f(.008,.11,.025)*trail+vec3f(.10,.3,.14)*head)*ink*enabled;
+  var col = mix(vec3f(.045,.052,.065), vec3f(.50,.55,.61), smoothstep(-.5,.9,d.y));
+  let top=max(.03,abs(d.y));
+  let softness=.05+rough*.24;
+  let key=(1.0-smoothstep(.32,.32+softness,abs(d.x/top+.45)))*(1.0-smoothstep(1.05,1.05+softness,abs(d.z/top-.2)))*smoothstep(.05,.18,d.y);
+  let side=pow(max(0.0,dot(d,normalize(vec3f(1.0,.5,-.6)))),mix(40.0,8.0,rough));
+  let rim=pow(max(0.0,dot(d,normalize(vec3f(-.8,.6,-.6)))),mix(65.0,12.0,rough));
+  col+=vec3f(1.0,.97,.92)*key*3.4;
+  col+=vec3f(.83,.9,1.0)*side*2.3;
+  col+=vec3f(1.0)*rim*2.0;
+  return col*u.eye.w;
 }
 fn background(ro: vec3f, rd: vec3f) -> vec3f {
-  let t = (-1.42 - ro.y) / rd.y;
-  var col = vec3f(.0008,.002,.0012) + vec3f(.001,.006,.002)*exp(-abs(rd.y)*8.0);
-  let wall=(-7.0-ro.z)/rd.z;
-  if(wall>0.0){let p=ro+rd*wall;col+=codeRain(p.xy)*exp(-abs(p.x)*.015)*smoothstep(-2.0,-.5,p.y);}
-  if (t > 0.0 && (wall<=0.0 || t<wall)) {
-    let p = ro + rd * t;
-    let radius = length(p.xz);
-    let stage = 1.0 - smoothstep(2.05,2.07,radius);
-    let glow = exp(-radius*radius*.18) * .014;
-    col=vec3f(.001,.003,.002)+vec3f(.04,1.0,.18)*glow;
-    let lattice=abs(fract(p.xz*2.0-.5)-.5);
-    let line=1.0-smoothstep(.008,.018+t*.0012,min(lattice.x,lattice.y));
-    col+=vec3f(.015,.13,.035)*line*exp(-radius*.12);
-    col=mix(col,vec3f(.006,.014,.009)+vec3f(.002,.007,.003)*exp(-radius*radius),stage);
-    let ring = smoothstep(2.02,2.035,radius) * (1.0-smoothstep(2.045,2.055,radius));
-    col += vec3f(.04,.8,.16)*ring;
-    let outer=exp(-abs(radius-2.07)*24.0)*.045;
-    col+=vec3f(.04,1.0,.14)*outer;
-    let shadow = exp(-dot(p.xz,p.xz)*1.1) * .5;
-    col *= 1.0 - shadow;
+  var col=mix(vec3f(.24,.27,.31),vec3f(.53,.58,.64),smoothstep(-.5,.8,rd.y));
+  if(abs(rd.y)>.00001){
+    let t=(-1.42-ro.y)/rd.y;
+    if(t>0.0){
+      let p=ro+rd*t;
+      let radius=length(p.xz);
+      let stage=1.0-smoothstep(2.05,2.075,radius);
+      let floor=vec3f(.27,.30,.34)+vec3f(.04)*exp(-radius*radius*.06);
+      let pedestal=vec3f(.085,.10,.12)+vec3f(.022)*smoothstep(0.0,2.0,radius);
+      col=mix(floor,pedestal,stage);
+      let rim=smoothstep(2.025,2.04,radius)*(1.0-smoothstep(2.045,2.065,radius));
+      col+=vec3f(.065,.075,.085)*rim;
+      let shadow=exp(-dot(p.xz,p.xz)*1.3)*.45;
+      col*=1.0-shadow;
+    }
   }
   return col;
 }
@@ -266,7 +237,7 @@ fn shade(uv:vec2f)->vec3f {
     col *= .85 + .15*smoothstep(-1.3,.1,p.y);
     if(u.settings.x<.5 && (u.a.w==3.0 || u.a.w==4.0)){
       let frozen=textureSampleLevel(volume,samp,(p+3.0)/6.0,0).y;
-      col=mix(col,col*vec3f(.65,1.1,.8)+vec3f(.01,.1,.035),frozen*.55);
+      col=mix(col,col*vec3f(.8,.95,1.1)+vec3f(.02,.045,.08),frozen*.55);
     }
   }
   let vignette = 1.0 - .18 * dot(uv-.5,uv-.5);

@@ -130,16 +130,16 @@ function update(): void {
     $(id).setAttribute('aria-pressed', String(selected));
   }
   $('environment-hint').textContent = p.gravity
-    ? 'Grounded. Drawn to earth.'
-    : 'Suspended. Unbound.';
+    ? 'Tabletop gravity'
+    : 'Zero gravity';
   $('artwork-label').textContent =
     `${p.preset.toUpperCase()} / ${p.material.toUpperCase()}`;
   $('simulation-status').textContent = studio.running
     ? 'Liquid in motion'
     : 'Ready to shape';
   $('play').innerHTML = studio.running
-    ? `${icons.pause}<span>Hold the moment</span>`
-    : `${icons.play}<span>Let it flow</span>`;
+    ? `${icons.pause}<span>Pause</span>`
+    : `${icons.play}<span>Play</span>`;
   $<HTMLInputElement>('light').value = String(Math.round(p.light * 100));
   $('light-output').textContent = `${Math.round(p.light * 100)}%`;
   $<HTMLButtonElement>('undo').disabled = !studio.history.canUndo;
