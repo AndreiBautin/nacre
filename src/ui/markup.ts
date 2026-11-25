@@ -61,7 +61,7 @@ export function markup(): string {
     .join('');
   const presets = SCULPTURE_PRESETS.map(
     (key) =>
-      `<button class="preset ${key === 'fold' ? 'selected' : ''}" data-preset="${key}" aria-pressed="${key === 'fold'}"><img src="/previews/${key}.png?v=gallery" alt="" draggable="false"><span>${names[key]}</span></button>`,
+      `<button class="preset ${key === 'fold' ? 'selected' : ''}" data-preset="${key}" aria-pressed="${key === 'fold'}"><img src="/previews/${key}.png?v=dark-gallery-1" alt="" draggable="false"><span>${names[key]}</span></button>`,
   ).join('');
   return `
   <header class="topbar">

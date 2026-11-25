@@ -2,6 +2,8 @@ import { markup, icons } from './markup';
 import { Studio } from '../application/studio';
 import {
   cameraBasis,
+  advancePresentation,
+  presentationCamera,
   pickParticle,
   pointOnPlane,
   pointerRay,
@@ -82,6 +84,19 @@ let frameCount = 0;
 let resolution = 0.85;
 let lastSceneFrame = 0;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let presentationPhase = 0;
+let lastInteraction = runtime.now();
+const interact = (): void => {
+  lastInteraction = runtime.now();
+};
+for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown'])
+  document.addEventListener(event, interact, { passive: true });
+function viewSettings() {
+  return {
+    ...studio.project,
+    camera: presentationCamera(studio.project.camera, presentationPhase),
+  };
+}
 let pointer:
   | {
       id: number;
@@ -184,7 +199,7 @@ function selectTool(next: Tool): void {
   canvas.style.cursor = tool === 'orbit' ? 'grab' : 'crosshair';
 }
 async function saveArtwork(copy: boolean, quiet: boolean): Promise<void> {
-  const pixels = await studio.engine.capture(studio.project, 240, 160);
+  const pixels = await studio.engine.capture(viewSettings(), 240, 160);
   studio.project.thumbnail = await thumbnailData(
     await encodeImage(pixels, 240, 160, 'image/jpeg'),
   );
@@ -474,7 +489,7 @@ function bindControls(): void {
       const button = $('capture');
       button.classList.add('busy');
       try {
-        const pixels = await studio.engine.capture(studio.project, 3840, 2160);
+        const pixels = await studio.engine.capture(viewSettings(), 3840, 2160);
         const blob = await encodeImage(pixels, 3840, 2160);
         download(blob, `${fileName()}.png`);
         toast('4K image captured — just your sculpture, no controls.');
@@ -521,7 +536,7 @@ function bindControls(): void {
 function rayAt(clientX: number, clientY: number) {
   const r = canvas.getBoundingClientRect();
   return pointerRay(
-    studio.project.camera,
+    viewSettings().camera,
     ((clientX - r.left) / r.width) * 2 - 1,
     1 - ((clientY - r.top) / r.height) * 2,
     r.width / r.height,
@@ -580,7 +595,7 @@ function bindPointer(): void {
         latestRay.origin,
         latestRay.direction,
         hit,
-        cameraBasis(studio.project.camera).forward,
+        cameraBasis(viewSettings().camera).forward,
       );
       current.active = true;
       studio.engine.brush.point = hit;
@@ -620,7 +635,7 @@ function bindPointer(): void {
       ray.origin,
       ray.direction,
       pointer.point,
-      cameraBasis(studio.project.camera).forward,
+      cameraBasis(viewSettings().camera).forward,
     );
     pointer.desired = point;
     studio.dirty = true;
@@ -675,6 +690,15 @@ function animate(time: number): void {
   const elapsed = recentFrame ? time - recentFrame : 16.67;
   recentFrame = time;
   const dt = Math.min(elapsed / 1000, 1 / 60);
+  presentationPhase = advancePresentation(
+    presentationPhase,
+    elapsed / 1000,
+    (runtime.now() - lastInteraction) / 1000,
+    !reducedMotion.matches &&
+      !pointer &&
+      !studio.running &&
+      !document.querySelector('dialog[open]'),
+  );
   let completedStroke = false;
   if (pointer?.active && pointer.last && pointer.desired) {
     const step = advanceStroke(
@@ -692,7 +716,7 @@ function animate(time: number): void {
     studio.running ||
     studio.engine.brush.active ||
     studio.dirty ||
-    (!reducedMotion.matches && time - lastSceneFrame >= 100)
+    (!reducedMotion.matches && time - lastSceneFrame >= 1000 / 30)
   ) {
     lastSceneFrame = time;
     if (studio.running) {
@@ -709,7 +733,7 @@ function animate(time: number): void {
       Math.max(1, Math.round(rect.height * ratio)),
     );
     studio.engine.draw(
-      { ...studio.project, time: time / 1000 },
+      { ...viewSettings(), time: time / 1000 },
       dt,
       studio.running || studio.engine.brush.active,
     );

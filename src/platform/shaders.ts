@@ -146,30 +146,30 @@ fn normalAt(p:vec3f)->vec3f {
   return gradient/max(length(gradient),.00001);
 }
 fn environment(d: vec3f, rough: f32) -> vec3f {
-  var col = mix(vec3f(.045,.052,.065), vec3f(.50,.55,.61), smoothstep(-.5,.9,d.y));
+  var col = mix(vec3f(.008,.012,.022), vec3f(.075,.11,.18), smoothstep(-.5,.9,d.y));
   let top=max(.03,abs(d.y));
   let softness=.05+rough*.24;
   let key=(1.0-smoothstep(.32,.32+softness,abs(d.x/top+.45)))*(1.0-smoothstep(1.05,1.05+softness,abs(d.z/top-.2)))*smoothstep(.05,.18,d.y);
   let side=pow(max(0.0,dot(d,normalize(vec3f(1.0,.5,-.6)))),mix(40.0,8.0,rough));
   let rim=pow(max(0.0,dot(d,normalize(vec3f(-.8,.6,-.6)))),mix(65.0,12.0,rough));
-  col+=vec3f(1.0,.97,.92)*key*3.4;
+  col+=vec3f(.85,.92,1.0)*key*3.4;
   col+=vec3f(.83,.9,1.0)*side*2.3;
   col+=vec3f(1.0)*rim*2.0;
   return col*u.eye.w;
 }
 fn background(ro: vec3f, rd: vec3f) -> vec3f {
-  var col=mix(vec3f(.24,.27,.31),vec3f(.53,.58,.64),smoothstep(-.5,.8,rd.y));
+  var col=mix(vec3f(.004,.007,.014),vec3f(.018,.028,.052),smoothstep(-.5,.8,rd.y));
   if(abs(rd.y)>.00001){
     let t=(-1.42-ro.y)/rd.y;
     if(t>0.0){
       let p=ro+rd*t;
       let radius=length(p.xz);
       let stage=1.0-smoothstep(2.05,2.075,radius);
-      let floor=vec3f(.27,.30,.34)+vec3f(.04)*exp(-radius*radius*.06);
-      let pedestal=vec3f(.085,.10,.12)+vec3f(.022)*smoothstep(0.0,2.0,radius);
+      let floor=vec3f(.010,.015,.025)+vec3f(.008)*exp(-radius*radius*.06);
+      let pedestal=vec3f(.008,.012,.020)+vec3f(.008)*smoothstep(0.0,2.0,radius);
       col=mix(floor,pedestal,stage);
       let rim=smoothstep(2.025,2.04,radius)*(1.0-smoothstep(2.045,2.065,radius));
-      col+=vec3f(.065,.075,.085)*rim;
+      col+=vec3f(.045,.065,.095)*rim;
       let shadow=exp(-dot(p.xz,p.xz)*1.3)*.45;
       col*=1.0-shadow;
     }

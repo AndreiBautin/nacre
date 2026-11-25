@@ -10,6 +10,8 @@ import {
 import { createPreset } from '../src/core/presets';
 import {
   cameraBasis,
+  advancePresentation,
+  presentationCamera,
   dot,
   pointerRay,
   pointOnPlane,
@@ -21,6 +23,32 @@ import {
   deleteProject,
 } from '../src/platform/storage';
 import { IDBFactory } from 'fake-indexeddb';
+
+test('idle presentation is frame independent and never changes the saved camera', () => {
+  const camera = { yaw: 0.3, pitch: 0.2, distance: 6 };
+  const before = { ...camera };
+  const run = (fps: number): number => {
+    let phase = 0;
+    for (let frame = 1; frame <= fps * 8; frame++)
+      phase = advancePresentation(phase, 1 / fps, frame / fps, true);
+    return phase;
+  };
+  expect(run(30)).toBeCloseTo(run(120), 9);
+  const shown = presentationCamera(camera, run(30));
+  expect(shown.yaw).toBeGreaterThan(camera.yaw);
+  expect(shown.pitch).toBe(camera.pitch);
+  expect(shown.distance).toBe(camera.distance);
+  expect(camera).toEqual(before);
+});
+
+test('idle presentation respects quiet time and pause, and bounds suspended frames', () => {
+  expect(advancePresentation(0.5, 0.05, 2, true)).toBe(0.5);
+  expect(advancePresentation(0.5, 0.05, 8, false)).toBe(0.5);
+  expect(advancePresentation(0.5, 60, 90, true) - 0.5).toBeLessThan(0.00451);
+  for (const dt of [-1, 0, NaN, Infinity])
+    expect(advancePresentation(0.5, dt, 8, true)).toBe(0.5);
+  expect(advancePresentation(0.5, 0.05, NaN, true)).toBe(0.5);
+});
 import {
   createSculptureConcept,
   SCULPTURE_CONCEPTS,

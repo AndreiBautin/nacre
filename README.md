@@ -35,3 +35,7 @@ See [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md),
 [deployment](docs/DEPLOYMENT.md), and [current acceptance evidence](docs/VERIFICATION.md).
 
 Fresh workspaces open with a pearl ribbon. NACRE retains the existing local database and accepts legacy .construct and .molt backups; new downloads use .nacre.
+
+The dark gallery slowly turns the view when idle. Sculpting and controls pause
+the turn; after two quiet seconds it eases back in. Reduced motion keeps it
+still. This presentation never advances the fluid or changes saved artwork.

@@ -1195,15 +1195,15 @@ dialog::backdrop {
   }
 }
 
-/* Neutral gallery finish: the scene supplies the material color. */
+/* Dark gallery finish: cool softboxes supply the material color. */
 :root {
   --accent: #c0cedf;
   --muted: #9ca7b5;
   --line: #bdc9db26;
-  --glass: linear-gradient(135deg, #242a32eb, #151b23ef);
+  --glass: linear-gradient(135deg, #17202be8, #0b1018ed);
 }
 .brand {
-  color: #252c35;
+  color: #e1e9f6;
   text-shadow: none;
   font-family: system-ui, sans-serif;
   letter-spacing: 0.12em;
@@ -1213,7 +1213,7 @@ dialog::backdrop {
 }
 .brand-sub {
   letter-spacing: 0.06em;
-  color: #3b4652;
+  color: #a6b1c0;
   font:
     11px/1.8 system-ui,
     sans-serif;
@@ -1224,7 +1224,7 @@ dialog::backdrop {
 .artwork-label,
 .statusbar,
 .key-hint {
-  color: #36414e;
+  color: #a1afc2;
 }
 .gallery,
 .panel,
