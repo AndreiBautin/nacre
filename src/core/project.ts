@@ -7,6 +7,7 @@ export const MATERIALS = [
   'glass',
   'pearl',
   ...ANIMATED_MATERIALS,
+  'slime',
 ] as const;
 export type Material = (typeof MATERIALS)[number];
 export const isAnimatedMaterial = (material: Material): boolean =>

@@ -69,6 +69,68 @@ afterAll(() => {
   device?.destroy();
 });
 
+test('Slime deforms real particles, retains its form, and keeps frozen anchors exact', async () => {
+  mkdirSync('artifacts', { recursive: true });
+  const initial = createPreset('fold', 1024);
+  initial[3] = 1;
+  engine.load(initial);
+  engine.brush.active = false;
+  const slime = { ...settings, material: 'slime' as const };
+  const before = await engine.capture(slime, 320, 240);
+  for (let frame = 1; frame <= 120; frame++)
+    engine.draw({ ...slime, time: frame / 60 }, 1 / 60, true);
+  const moved = await engine.readParticles();
+  expect(Array.from(moved.slice(0, 4))).toEqual(
+    Array.from(initial.slice(0, 4)),
+  );
+  let maximum = 0;
+  for (let i = 0; i < moved.length; i += 8)
+    maximum = Math.max(
+      maximum,
+      Math.hypot(
+        moved[i]! - initial[i]!,
+        moved[i + 1]! - initial[i + 1]!,
+        moved[i + 2]! - initial[i + 2]!,
+      ),
+    );
+  expect(maximum).toBeGreaterThan(0.025);
+  expect(maximum).toBeLessThan(0.5);
+  expect(moved.every(Number.isFinite)).toBe(true);
+  const after = await engine.capture({ ...slime, time: 2 }, 320, 240);
+  expect(after).not.toEqual(before);
+  writeFileSync('artifacts/slime-before.png', pngBytes(320, 240, before));
+  writeFileSync('artifacts/slime-moving.png', pngBytes(320, 240, after));
+  engine.draw({ ...slime, time: 5 }, 1 / 60, false);
+  expect(await engine.readParticles()).toEqual(moved);
+  engine.freezeAll(true);
+  engine.draw(slime, 0, false);
+  const frozen = await engine.readParticles();
+  for (let frame = 1; frame <= 20; frame++)
+    engine.draw({ ...slime, time: 5 + frame / 60 }, 1 / 60, true);
+  expect(await engine.readParticles()).toEqual(frozen);
+  expect(errors).toEqual([]);
+}, 30000);
+
+test('Slime remembers a pulled edit instead of snapping back to its loaded shape', async () => {
+  engine.load(new Float32Array([0, 0, 0, 0, 0, 0, 0, 0]));
+  engine.brush = {
+    ...engine.brush,
+    active: true,
+    tool: 'pull',
+    point: [0, 0, 0],
+    delta: [0.4, 0, 0],
+    radius: 1,
+    strength: 1,
+  };
+  const slime = { ...settings, material: 'slime' as const };
+  engine.draw({ ...slime, time: 0 }, 1 / 60, true);
+  engine.brush.active = false;
+  for (let frame = 1; frame <= 100; frame++)
+    engine.draw({ ...slime, time: frame / 60 }, 1 / 60, true);
+  expect((await engine.readParticles())[0]).toBeGreaterThan(0.25);
+  expect(errors).toEqual([]);
+}, 30000);
+
 test.each(ANIMATED_MATERIALS)(
   'paused %s visibly flows without moving particles or the camera',
   async (material) => {

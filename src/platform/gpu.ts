@@ -41,6 +41,7 @@ export class FluidGPU {
   private target: RenderTarget;
   private format: GPUTextureFormat;
   private buffers: [GPUBuffer, GPUBuffer];
+  private elasticRest: GPUBuffer;
   private side = 0;
   private uniform: GPUBuffer;
   private heads: GPUBuffer;
@@ -88,6 +89,7 @@ export class FluidGPU {
       GPUBufferUsage.COPY_DST |
       GPUBufferUsage.COPY_SRC;
     this.buffers = [buffer(4096 * 32, usage), buffer(4096 * 32, usage)];
+    this.elasticRest = buffer(4096 * 32, usage);
     this.uniform = buffer(
       144,
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -158,6 +160,7 @@ export class FluidGPU {
         this.buffers[1 - i]!,
         this.heads,
         this.links,
+        this.elasticRest,
       ]),
       density: group(this.density, [this.uniform, src, this.field]),
     }));
@@ -257,7 +260,23 @@ export class FluidGPU {
         particles as Float32Array<ArrayBuffer>,
       );
     this.side = 0;
+    this.device.queue.writeBuffer(
+      this.elasticRest,
+      0,
+      particles as Float32Array<ArrayBuffer>,
+    );
     this.dirtyVolume = true;
+  }
+  rebaseElastic(): void {
+    const encoder = this.device.createCommandEncoder();
+    encoder.copyBufferToBuffer(
+      this.buffers[this.side]!,
+      0,
+      this.elasticRest,
+      0,
+      this.count * 32,
+    );
+    this.device.queue.submit([encoder.finish()]);
   }
   freezeAll(frozen: boolean): void {
     this.wholeFreeze = frozen ? 1 : -1;

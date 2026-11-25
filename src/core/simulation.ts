@@ -7,6 +7,8 @@ export const COHESION = 7;
 export const VISCOSITY = 7;
 export const DAMPING = 2.8;
 export const GRAVITY = 3.6;
+export const SLIME_STIFFNESS = 38;
+export const SLIME_DAMPING = 5;
 
 // Scalar reference for an isolated liquid particle. The GPU solver adds neighbor
 // pressure/cohesion/viscosity; this establishes the integration and floor rules.

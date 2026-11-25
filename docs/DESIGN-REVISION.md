@@ -1,9 +1,9 @@
 # Current direction: NACRE
 
 NACRE | Liquid Sculpture Studio. A dark navy gallery, an editable folded ribbon,
-and Mercury as the default finish. Mercury moves through rippling silver
-reflections; Aurora flows in teal and violet. Only the material animates at
-rest: the camera and particles remain still. Classic finishes, saved projects
+and Slime as the default finish. Mercury moves through rippling silver
+reflections; Aurora flows in teal and violet. Slime gently deforms the actual particle body while playing. Mercury and
+Aurora only animate their finish. The camera remains still. Classic finishes, saved projects
 and legacy backups remain compatible. This direction supersedes earlier names,
 lighting, materials and defaults below.
 

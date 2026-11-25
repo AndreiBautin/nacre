@@ -57,3 +57,14 @@ readback buffer, avoiding reliance on the canvas swapchain lifetime.
   for Aurora. Camera, saved settings and particle state stay unchanged. Reduced
   motion supplies a fixed time; hidden tabs stop drawing. The original four
   material indices and imported backups remain compatible.
+
+## Slime behavior
+
+`platform/gpu.ts` keeps an elastic rest-particle buffer initialized from loaded
+positions. `platform/shaders.ts` adds a damped spring toward a coherent squish
+field to the neighbor solver for Slime. Pull and split also update rest anchors,
+so edited volumes keep their new form. Frozen particles return before any
+integration. Saving still serializes actual positions; loading rebases elastic
+memory there. The material never moves the camera or substitutes a fixed mesh.
+`ui/app.ts` starts Slime playback unless reduced motion is set; Pause stops the
+solver, and an explicit `?material=slime` link selects it for an existing project.

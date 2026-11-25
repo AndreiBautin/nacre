@@ -32,7 +32,7 @@ export class Studio {
       name: 'Untitled sculpture',
       updatedAt: services.now(),
       preset: 'fold',
-      material: 'mercury',
+      material: 'slime',
       gravity: false,
       camera: { yaw: 0.35, pitch: 0.23, distance: 6.4 },
       light: 1,

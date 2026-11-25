@@ -329,6 +329,8 @@ function bindControls(): void {
       (b.onclick = () =>
         perform(async () => {
           await studio.preset(b.dataset['preset'] as Preset);
+          studio.running =
+            studio.project.material === 'slime' && !reducedMotion.matches;
           changed();
         })),
   );
@@ -337,7 +339,12 @@ function bindControls(): void {
       (b.onclick = () =>
         perform(async () => {
           await studio.checkpoint();
+          const previous = studio.project.material;
           studio.project.material = b.dataset['material'] as Material;
+          if (studio.project.material === 'slime') {
+            studio.engine.rebaseElastic();
+            studio.running = !reducedMotion.matches;
+          } else if (previous === 'slime') studio.running = false;
           changed();
         })),
   );
@@ -409,6 +416,8 @@ function bindControls(): void {
   $('reset').onclick = () =>
     perform(async () => {
       await studio.preset(studio.project.preset);
+      studio.running =
+        studio.project.material === 'slime' && !reducedMotion.matches;
       changed();
       toast('Starting form restored. Undo brings your sculpture back.');
     });
@@ -763,6 +772,14 @@ async function initialize(): Promise<void> {
         true,
       );
     }
+    if (new URLSearchParams(location.search).get('material') === 'slime') {
+      studio.project.material = 'slime';
+      studio.engine.rebaseElastic();
+      changed();
+    }
+    studio.running =
+      studio.project.material === 'slime' && !reducedMotion.matches;
+    update();
     $('loading').hidden = true;
     new ResizeObserver(() => {
       studio.dirty = true;

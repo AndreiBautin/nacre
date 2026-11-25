@@ -34,8 +34,13 @@ browser interaction checks.
 See [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md),
 [deployment](docs/DEPLOYMENT.md), and [current acceptance evidence](docs/VERIFICATION.md).
 
-Fresh workspaces open with a Mercury ribbon. NACRE retains the existing local database and accepts legacy .construct and .molt backups; new downloads use .nacre.
+Fresh workspaces open with a Slime ribbon. NACRE retains the existing local database and accepts legacy .construct and .molt backups; new downloads use .nacre.
 
 Mercury ripples with moving silver reflections; Aurora flows in teal and violet.
 Both animate while the fluid is paused. The camera and particle state stay still.
 Reduced motion holds the finish still. Chrome, Gold, Glass and Pearl remain available.
+
+Slime is the default: soft elastic particles gently squish and jiggle while
+playing. Pause holds the shape; frozen regions stay pinned. Pulling updates
+the elastic resting shape, so edits do not snap back. The camera stays put.
+Reduced motion disables automatic playback.

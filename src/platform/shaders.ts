@@ -8,6 +8,8 @@ import {
   VISCOSITY,
   DAMPING,
   GRAVITY,
+  SLIME_STIFFNESS,
+  SLIME_DAMPING,
 } from '../core/simulation';
 export const common = /* wgsl */ `
 struct Particle { p: vec4f, v: vec4f }
@@ -35,6 +37,7 @@ export const simulationShader =
 @group(0) @binding(2) var<storage, read_write> dst: array<Particle>;
 @group(0) @binding(3) var<storage, read> heads: array<u32>;
 @group(0) @binding(4) var<storage, read> links: array<u32>;
+@group(0) @binding(5) var<storage, read_write> elasticRest: array<Particle>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(u.a.x)) { return; }
   var p = src[id.x].p.xyz;
@@ -78,13 +81,25 @@ export const simulationShader =
     }
   } } }
   if (total > 0.0) { force += (averageV / total - v) * ${VISCOSITY}.0; }
+  if (u.right.w > 5.5) {
+    let rest=elasticRest[id.x].p.xyz;
+    let t=u.up.w;
+    let pulse=sin(t*1.1);
+    let elasticGoal=vec3f(rest.x*(1.0+.055*pulse)+.075*sin(rest.y*2.3+t*1.3),rest.y*(1.0-.11*pulse)+.045*sin(rest.x*2.0+t*1.1),rest.z*(1.0+.055*pulse)+.05*cos(rest.y*2.0+t*1.15));
+    force=force*.12+(elasticGoal-p)*${SLIME_STIFFNESS}.0-v*${SLIME_DAMPING}.0;
+  }
   v = (v + clamp(force, vec3f(-100), vec3f(100)) * dt) * exp(-${DAMPING} * dt);
   if (u.action.x > .5 && weight > 0.0) {
-    if (u.a.w == 1.0) { p += u.delta.xyz * weight * u.delta.w; v *= .6; }
+    if (u.a.w == 1.0) {
+      let pull=u.delta.xyz*weight*u.delta.w;
+      p += pull; v *= .6;
+      if(u.right.w>5.5){elasticRest[id.x].p=vec4f(clamp(elasticRest[id.x].p.xyz+pull,vec3f(-2.65),vec3f(2.65)),0);}
+    }
     if (u.a.w == 2.0) {
       let axis = normalize(u.right.xyz);
       let side = select(-1.0, 1.0, dot(p - u.brush.xyz, axis) >= 0.0);
       v += axis * side * weight * dt * 32.0 * u.delta.w;
+      if(u.right.w>5.5){elasticRest[id.x].p=vec4f(clamp(elasticRest[id.x].p.xyz+axis*side*weight*dt*.8*u.delta.w,vec3f(-2.65),vec3f(2.65)),0);}
     }
   }
   v = clamp(v, vec3f(-4), vec3f(4));
@@ -242,7 +257,7 @@ fn shade(uv:vec2f)->vec3f {
       let ribbon=pow(.5+.5*sin(p.y*10.0+p.x*3.0-time*1.6+sin(p.z*5.0+time*.7)),5.0);
       let rim=pow(1.0-max(0.0,dot(flowed,-rd)),3.0);
       col=reflectedFlow*vec3f(.77,.86,.98)+vec3f(.035,.055,.085)+vec3f(.06,.13,.18)*ribbon+vec3f(.10,.14,.23)*rim;
-    } else {
+    } else if (mat < 5.5) {
       let time=u.up.w;
       let flow=p.y*4.8+p.x*2.4+sin(p.z*4.0+p.y*2.0-time*.65)*1.4-time*.85;
       let ribbon=.5+.5*sin(flow);
@@ -251,6 +266,12 @@ fn shade(uv:vec2f)->vec3f {
       let flowed=normalize(n+vec3f(sin(flow),cos(flow*1.3),sin(flow*.7))*.10);
       let light=.36+.64*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
       col=tint*light+environment(reflect(rd,flowed),.24)*.38+vec3f(.08,.34,.36)*shimmer;
+    } else {
+      let light=.3+.7*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
+      let fresnel=.045+.955*pow(1.0-nv,5.0);
+      let mint=mix(vec3f(.055,.29,.25),vec3f(.32,.67,.46),smoothstep(-.8,.9,p.y));
+      let scatter=pow(max(0.0,dot(-rd,normalize(vec3f(.8,-.4,-1)))),3.0)*.16;
+      col=mint*light+environment(reflected,.16)*(.22+fresnel*.6)+vec3f(.12,.35,.24)*scatter;
     }
     col *= .85 + .15*smoothstep(-1.3,.1,p.y);
     if(u.settings.x<.5 && (u.a.w==3.0 || u.a.w==4.0)){
