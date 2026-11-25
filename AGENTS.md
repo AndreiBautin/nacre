@@ -19,4 +19,6 @@
   Do not replace it with a bare verify: Vite rebuilds dist and erases the
   commit/hash record required by the archive's live provenance check.
 
-- New workspaces start with the fold preset and pearl material. Never change a restored project to match a new visual default. The legacy ribbon preset keeps its original geometry; the new folded ribbon uses the fold key.
+- New workspaces start with the fold preset and mercury material. Never change a restored project to match a new visual default. The legacy ribbon preset keeps its original geometry; the new folded ribbon uses the fold key.
+
+- Idle movement belongs to material shading. Never auto-orbit the camera or advance paused particle state. Keep legacy material indices stable.

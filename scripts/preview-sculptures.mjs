@@ -39,7 +39,7 @@ try {
     const pixels = await engine.capture(
       {
         camera: { yaw: 0.24, pitch: 0.13, distance: 5.6 },
-        material: concept === 'fold' ? 'pearl' : 'chrome',
+        material: concept === 'fold' ? 'mercury' : 'chrome',
         gravity: false,
         light: 1,
       },
@@ -70,7 +70,7 @@ try {
       await engine.capture(
         {
           camera: { yaw: 0.24, pitch: 0.13, distance: 5.6 },
-          material: concept === 'fold' ? 'pearl' : 'chrome',
+          material: concept === 'fold' ? 'mercury' : 'chrome',
           gravity: false,
           light: 1,
         },

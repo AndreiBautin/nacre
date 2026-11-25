@@ -1,6 +1,11 @@
 # Current direction: NACRE
 
-NACRE | Liquid Sculpture Studio. Cool silver-lilac pearl, an editable folded ribbon as the opening form, and a matching ribbon icon. The gray gallery stays. Existing projects and legacy backup identities remain compatible. This direction supersedes the earlier visible name and default form below.
+NACRE | Liquid Sculpture Studio. A dark navy gallery, an editable folded ribbon,
+and Mercury as the default finish. Mercury moves through rippling silver
+reflections; Aurora flows in teal and violet. Only the material animates at
+rest: the camera and particles remain still. Classic finishes, saved projects
+and legacy backups remain compatible. This direction supersedes earlier names,
+lighting, materials and defaults below.
 
 # User-directed visual revision
 

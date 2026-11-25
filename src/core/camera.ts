@@ -1,33 +1,5 @@
 import type { Camera, Vec3 } from './project';
 
-/** Presentation changes the view, never the saved camera or simulation. */
-export function presentationCamera(camera: Camera, phase: number): Camera {
-  return { ...camera, yaw: camera.yaw + phase };
-}
-
-export function advancePresentation(
-  phase: number,
-  seconds: number,
-  quietFor: number,
-  enabled: boolean,
-): number {
-  if (
-    !enabled ||
-    !Number.isFinite(seconds) ||
-    !Number.isFinite(quietFor) ||
-    seconds <= 0
-  )
-    return phase;
-  const travel = (time: number): number => {
-    const t = Math.max(0, time - 2),
-      ramp = Math.min(1, t / 2);
-    return 0.045 * (2 * (ramp ** 3 - 0.5 * ramp ** 4) + Math.max(0, t - 2));
-  };
-  return (
-    (phase + travel(quietFor) - travel(quietFor - Math.min(seconds, 0.1))) %
-    (Math.PI * 2)
-  );
-}
 export const add = (a: Vec3, b: Vec3): Vec3 => [
   a[0] + b[0],
   a[1] + b[1],

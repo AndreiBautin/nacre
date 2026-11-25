@@ -398,8 +398,8 @@ input[type='range']::-moz-range-thumb {
 }
 .materials {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px 6px;
 }
 .material {
   padding: 0;
@@ -457,6 +457,40 @@ input[type='range']::-moz-range-thumb {
     #aabed1 75%,
     #d6deeb
   );
+}
+.swatch.mercury {
+  background: linear-gradient(
+    130deg,
+    #152b41,
+    #d9eeff 22%,
+    #354e6c 40%,
+    #b9d7f0 58%,
+    #142239 76%,
+    #809dbd
+  );
+  background-size: 200% 200%;
+  animation: material-flow 5s ease-in-out infinite alternate;
+}
+.swatch.aurora {
+  background: linear-gradient(
+    140deg,
+    #052b3e,
+    #29c1bd 25%,
+    #7965c7 50%,
+    #b2a1ef 62%,
+    #147785 83%,
+    #082a40
+  );
+  background-size: 200% 200%;
+  animation: material-flow 6s ease-in-out infinite alternate;
+}
+@keyframes material-flow {
+  from {
+    background-position: 0% 20%;
+  }
+  to {
+    background-position: 100% 80%;
+  }
 }
 .material.selected {
   color: #d1dfed;

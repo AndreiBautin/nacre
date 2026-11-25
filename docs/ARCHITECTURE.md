@@ -51,10 +51,9 @@ readback buffer, avoiding reliance on the canvas swapchain lifetime.
 - Density ray marching supports topology changes, but field resolution limits
   thin details and glass uses real-time optical approximations.
 - Local storage needs no account/server; backups provide portability, not sync.
-- Paused studios turn the presentation camera at a capped 30 fps in a dark
-  gallery. `core/camera.ts` integrates a quiet-time ramp using elapsed time;
-  `ui/app.ts` supplies the shown camera to rendering, picking and image capture.
-  The saved camera and particle state stay untouched. Interaction, dialogs,
-  simulation playback and reduced motion pause the idle turn. Hidden tabs stop.
-  Capture uses more ray samples, four subpixel samples at high resolution, and
-  full output resolution without changing artwork state.
+- Animated materials redraw at a capped 30 fps while the fluid is paused.
+  `ui/app.ts` supplies material time to the production shader and image capture.
+  `platform/shaders.ts` animates reflection normals for Mercury and color bands
+  for Aurora. Camera, saved settings and particle state stay unchanged. Reduced
+  motion supplies a fixed time; hidden tabs stop drawing. The original four
+  material indices and imported backups remain compatible.

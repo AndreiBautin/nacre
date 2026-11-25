@@ -6,7 +6,7 @@ import {
   type RenderSettings,
 } from '../src/platform/gpu';
 import { createPreset } from '../src/core/presets';
-import { MATERIALS, PRESETS } from '../src/core/project';
+import { MATERIALS, ANIMATED_MATERIALS, PRESETS } from '../src/core/project';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { integrateIsolated } from '../src/core/simulation';
@@ -67,6 +67,59 @@ beforeAll(async () => {
 }, 30000);
 afterAll(() => {
   device?.destroy();
+});
+
+test.each(ANIMATED_MATERIALS)(
+  'paused %s visibly flows without moving particles or the camera',
+  async (material) => {
+    const particles = createPreset('fold');
+    engine.load(particles);
+    engine.brush.active = false;
+    const camera = { ...settings.camera };
+    const first = await engine.capture(
+      { ...settings, camera, material, time: 0 },
+      320,
+      240,
+    );
+    const later = await engine.capture(
+      { ...settings, camera, material, time: 3 },
+      320,
+      240,
+    );
+    let changed = 0;
+    for (let i = 0; i < first.length; i += 4)
+      if (
+        Math.abs(first[i]! - later[i]!) +
+          Math.abs(first[i + 1]! - later[i + 1]!) +
+          Math.abs(first[i + 2]! - later[i + 2]!) >
+        8
+      )
+        changed++;
+    expect(changed).toBeGreaterThan(500);
+    expect(await engine.readParticles()).toEqual(particles);
+    expect(camera).toEqual(settings.camera);
+    expect(
+      await engine.capture(
+        { ...settings, camera, material, time: 0 },
+        320,
+        240,
+      ),
+    ).toEqual(first);
+    expect(errors).toEqual([]);
+  },
+);
+
+test('classic Pearl remains still when only presentation time changes', async () => {
+  engine.load(createPreset('fold'));
+  engine.brush.active = false;
+  const first = await engine.capture(
+    { ...settings, material: 'pearl', time: 0 },
+    160,
+    120,
+  );
+  expect(
+    await engine.capture({ ...settings, material: 'pearl', time: 3 }, 160, 120),
+  ).toEqual(first);
 });
 test('all production shaders compile and frozen anchors remain exact under gravity', async () => {
   const initial = new Float32Array([

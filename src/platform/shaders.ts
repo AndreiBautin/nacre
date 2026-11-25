@@ -229,10 +229,28 @@ fn shade(uv:vec2f)->vec3f {
       let behind=background(exitPoint+transmitted*.03,transmitted)*absorption;
       col = mix(behind,env,fresnel);
       col += environment(reflect(rd,normalize(n+vec3f(.035,0,0))),.04)*.018;
-    } else {
+    } else if (mat < 3.5) {
       let iridescence = mix(vec3f(.52,.69,.85),vec3f(.74,.62,.88),.5+.5*cos(nv*9.0));
       let light = .25 + .75*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
       col = vec3f(.61,.66,.74)*light + iridescence*.19 + env*.32;
+    } else if (mat < 4.5) {
+      // Moving reflection normals create liquid-metal ripples without moving particles.
+      let time=u.up.w;
+      let ripple=vec3f(sin(p.y*8.0+p.z*3.0-time*1.3),sin(p.z*7.0+p.x*4.0+time*.9),cos(p.x*8.0-p.y*3.0-time*1.1));
+      let flowed=normalize(n+ripple*.22);
+      let reflectedFlow=environment(reflect(rd,flowed),.12);
+      let ribbon=pow(.5+.5*sin(p.y*10.0+p.x*3.0-time*1.6+sin(p.z*5.0+time*.7)),5.0);
+      let rim=pow(1.0-max(0.0,dot(flowed,-rd)),3.0);
+      col=reflectedFlow*vec3f(.77,.86,.98)+vec3f(.035,.055,.085)+vec3f(.06,.13,.18)*ribbon+vec3f(.10,.14,.23)*rim;
+    } else {
+      let time=u.up.w;
+      let flow=p.y*4.8+p.x*2.4+sin(p.z*4.0+p.y*2.0-time*.65)*1.4-time*.85;
+      let ribbon=.5+.5*sin(flow);
+      let tint=mix(vec3f(.025,.38,.43),vec3f(.39,.12,.57),ribbon);
+      let shimmer=pow(.5+.5*sin(flow*2.0+nv*7.0),8.0);
+      let flowed=normalize(n+vec3f(sin(flow),cos(flow*1.3),sin(flow*.7))*.10);
+      let light=.36+.64*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
+      col=tint*light+environment(reflect(rd,flowed),.24)*.38+vec3f(.08,.34,.36)*shimmer;
     }
     col *= .85 + .15*smoothstep(-1.3,.1,p.y);
     if(u.settings.x<.5 && (u.a.w==3.0 || u.a.w==4.0)){

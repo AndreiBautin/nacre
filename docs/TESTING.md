@@ -9,7 +9,7 @@ Prioritize silent failures: unbounded allocations, malformed imports, frozen
 anchor drift, save round trips, and history correctness. Browser QA must
 exercise actual GPU rendering and interaction on the user's machine.
 
-The current suite has 60 checks across config, project/storage, gesture, and
+The current suite has 72 checks across config, project/storage, gesture, and
 GPU test files. The GPU suite uses the production WGSL and render adapter via
 Dawn's Node bindings. It fails if no GPU adapter exists; CI installs software
 Vulkan rather than silently skipping graphics tests. Render artifacts are
@@ -29,3 +29,8 @@ Do not unit-test CSS styling or mirror every handler. Judge the rendered
 materials, surface quality, and usability through real browser inspection.
 Hardware performance is measured locally, not asserted as a universal CI
 number. Scientific CFD accuracy is outside this artistic simulator's scope.
+
+Animated-material tests compare actual GPU images at different times, require
+visible pixel changes, and verify identical particle readback and camera state.
+Repeated time produces the same still; classic Pearl remains static across time.
+All six material names round trip through project validation and backups.

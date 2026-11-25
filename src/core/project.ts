@@ -1,6 +1,16 @@
 export type Vec3 = [number, number, number];
-export const MATERIALS = ['chrome', 'gold', 'glass', 'pearl'] as const;
+export const ANIMATED_MATERIALS = ['mercury', 'aurora'] as const;
+// Keep existing shader indices and backup names stable.
+export const MATERIALS = [
+  'chrome',
+  'gold',
+  'glass',
+  'pearl',
+  ...ANIMATED_MATERIALS,
+] as const;
 export type Material = (typeof MATERIALS)[number];
+export const isAnimatedMaterial = (material: Material): boolean =>
+  ANIMATED_MATERIALS.some((value) => value === material);
 export const LEGACY_PRESETS = [
   'orbital',
   'ribbon',
