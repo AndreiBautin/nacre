@@ -30,13 +30,16 @@ try {
   );
   mkdirSync('artifacts/concepts', { recursive: true });
   mkdirSync('public/previews', { recursive: true });
-  for (const concept of SCULPTURE_CONCEPTS) {
+  const requested = process.argv.slice(2);
+  for (const concept of SCULPTURE_CONCEPTS.filter(
+    (name) => !requested.length || requested.includes(name),
+  )) {
     const particles = createSculptureConcept(concept, 4096);
     engine.load(particles);
     const pixels = await engine.capture(
       {
         camera: { yaw: 0.24, pitch: 0.13, distance: 5.6 },
-        material: 'chrome',
+        material: concept === 'fold' ? 'pearl' : 'chrome',
         gravity: false,
         light: 1,
       },
@@ -67,7 +70,7 @@ try {
       await engine.capture(
         {
           camera: { yaw: 0.24, pitch: 0.13, distance: 5.6 },
-          material: 'chrome',
+          material: concept === 'fold' ? 'pearl' : 'chrome',
           gravity: false,
           light: 1,
         },

@@ -1,4 +1,4 @@
-# CONSTRUCT
+# NACRE
 
 Liquid sculpture studio.
 
@@ -13,7 +13,7 @@ Requires Node 24 and a desktop browser with WebGPU. Run `start-app.bat`, or
 The local app uses http://127.0.0.1:4386. `npm run verify` gates changes.
 
 The shape is particle state, not a fixed mesh: a GPU density field turns pieces
-back into one surface when they meet. Four materials and six editable starting
+back into one surface when they meet. Four materials and seven editable starting
 sculptures share the solver. Pause, undo, and selectively freeze to compose a moment.
 
 The neutral gray gallery fills the viewport, with broad white softboxes and a
@@ -21,7 +21,7 @@ matte pedestal; controls float above it. Use F for browser fullscreen and H to
 hide or restore controls. Starting sculptures are Sentinel, Bonsai, Serpent,
 Phoenix, Oracle, and Impossible Knot.
 
-Projects stay in this browser's IndexedDB. Export a `.construct` backup to keep a
+Projects stay in this browser's IndexedDB. Export a `.nacre` backup to keep a
 portable copy; clearing browser storage removes local projects. Local preview
 and deployed origins have separate storage. Existing `.molt` backups still import.
 
@@ -33,3 +33,5 @@ browser interaction checks.
 
 See [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md),
 [deployment](docs/DEPLOYMENT.md), and [current acceptance evidence](docs/VERIFICATION.md).
+
+Fresh workspaces open with a pearl ribbon. NACRE retains the existing local database and accepts legacy .construct and .molt backups; new downloads use .nacre.

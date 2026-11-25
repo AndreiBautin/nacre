@@ -11,6 +11,7 @@ export const LEGACY_PRESETS = [
 ] as const;
 export type LegacyPreset = (typeof LEGACY_PRESETS)[number];
 export const SCULPTURE_PRESETS = [
+  'fold',
   'sentinel',
   'bonsai',
   'serpent',

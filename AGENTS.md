@@ -2,7 +2,7 @@
 
 - Follow docs/DESIGN-BRIEF.md and the approved docs/PLAN.md.
 - docs/DESIGN-REVISION.md supersedes their name, theme, layout, and preset details.
-- CONSTRUCT is a provisional display name. Preserve the legacy IndexedDB name
+- NACRE is the display name. Preserve the legacy IndexedDB name
   and .molt import compatibility when changing the visible identity.
 - Run npm run verify before reporting completion and before publication.
 - Core owns project/simulation rules. Platform owns browser/GPU/storage APIs.
@@ -18,3 +18,5 @@
 - The pre-push hook runs the deployment gate, which includes npm run verify.
   Do not replace it with a bare verify: Vite rebuilds dist and erases the
   commit/hash record required by the archive's live provenance check.
+
+- New workspaces start with the fold preset and pearl material. Never change a restored project to match a new visual default. The legacy ribbon preset keeps its original geometry; the new folded ribbon uses the fold key.

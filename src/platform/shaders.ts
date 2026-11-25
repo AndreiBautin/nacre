@@ -230,9 +230,9 @@ fn shade(uv:vec2f)->vec3f {
       col = mix(behind,env,fresnel);
       col += environment(reflect(rd,normalize(n+vec3f(.035,0,0))),.04)*.018;
     } else {
-      let iridescence = .5 + .5*cos(vec3f(0,2.1,4.2)+nv*9.0);
+      let iridescence = mix(vec3f(.52,.69,.85),vec3f(.74,.62,.88),.5+.5*cos(nv*9.0));
       let light = .25 + .75*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
-      col = vec3f(.68,.65,.64)*light + iridescence*.14 + env*.32;
+      col = vec3f(.61,.66,.74)*light + iridescence*.19 + env*.32;
     }
     col *= .85 + .15*smoothstep(-1.3,.1,p.y);
     if(u.settings.x<.5 && (u.a.w==3.0 || u.a.w==4.0)){

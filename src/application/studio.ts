@@ -31,13 +31,13 @@ export class Studio {
       id: services.id(),
       name: 'Untitled sculpture',
       updatedAt: services.now(),
-      preset: 'sentinel',
-      material: 'chrome',
+      preset: 'fold',
+      material: 'pearl',
       gravity: false,
       camera: { yaw: 0.35, pitch: 0.23, distance: 6.4 },
       light: 1,
     };
-    engine.load(createPreset('sentinel', particleLimit));
+    engine.load(createPreset('fold', particleLimit));
   }
   touch(): void {
     this.dirty = true;

@@ -133,7 +133,7 @@ function update(): void {
     ? 'Tabletop gravity'
     : 'Zero gravity';
   $('artwork-label').textContent =
-    `${p.preset.toUpperCase()} / ${p.material.toUpperCase()}`;
+    `${p.preset === 'fold' ? 'RIBBON' : p.preset.toUpperCase()} / ${p.material.toUpperCase()}`;
   $('simulation-status').textContent = studio.running
     ? 'Liquid in motion'
     : 'Ready to shape';
@@ -217,7 +217,7 @@ function fileName(): string {
     studio.project.name
       .replace(/[^a-zA-Z0-9 _-]/g, '')
       .trim()
-      .slice(0, 60) || 'Construct sculpture'
+      .slice(0, 60) || 'Nacre sculpture'
   );
 }
 async function showProjects(): Promise<void> {
@@ -418,7 +418,7 @@ function bindControls(): void {
       const data = await studio.snapshot();
       download(
         new Blob([JSON.stringify(data)], { type: 'application/json' }),
-        `${fileName()}.construct`,
+        `${fileName()}.nacre`,
       );
       toast('Editable project backup exported.');
     });

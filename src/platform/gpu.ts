@@ -177,7 +177,7 @@ export class FluidGPU {
   ): Promise<FluidGPU> {
     if (!navigator.gpu)
       throw new Error(
-        'CONSTRUCT needs WebGPU. Open this studio in a current desktop Chrome or Edge browser.',
+        'NACRE needs WebGPU. Open this studio in a current desktop Chrome or Edge browser.',
       );
     const adapter = await navigator.gpu.requestAdapter({
       powerPreference: 'high-performance',

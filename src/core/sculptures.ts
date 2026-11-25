@@ -65,6 +65,15 @@ function curve(count: number, point: (t: number) => Vec3): Vec3[] {
   return Array.from({ length: count }, (_, i) => point(i / (count - 1)));
 }
 function model(concept: SculptureConcept): Field {
+  if (concept === 'fold') {
+    return (x, y, z) => {
+      const angle = Math.atan2(y / 0.8, x);
+      const radial = Math.hypot(x, y / 0.8) - 0.85;
+      const across = radial * Math.cos(angle / 2) + z * Math.sin(angle / 2);
+      const normal = -radial * Math.sin(angle / 2) + z * Math.cos(angle / 2);
+      return Math.hypot(Math.max(0, Math.abs(across) - 0.36), normal) - 0.11;
+    };
+  }
   const parts: Part[] = [];
   switch (concept) {
     case 'sentinel': {

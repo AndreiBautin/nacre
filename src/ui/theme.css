@@ -451,11 +451,11 @@ input[type='range']::-moz-range-thumb {
 .swatch.pearl {
   background: radial-gradient(
     circle at 28% 25%,
-    #fff8f4,
-    #d8ccdd 35%,
+    #f2f6ff,
+    #ceccec 35%,
     #999cab 61%,
-    #acb9b0 75%,
-    #d3d6ce
+    #aabed1 75%,
+    #d6deeb
   );
 }
 .material.selected {
