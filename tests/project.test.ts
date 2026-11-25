@@ -21,6 +21,10 @@ import {
   deleteProject,
 } from '../src/platform/storage';
 import { IDBFactory } from 'fake-indexeddb';
+import {
+  createSculptureConcept,
+  SCULPTURE_CONCEPTS,
+} from '../src/core/sculptures';
 
 const project = (): Snapshot => ({
   version: 1,
@@ -74,6 +78,22 @@ test('all six presets are deterministic valid volumes and honor particle budgets
     expect(data.length / 8).toBeLessThanOrEqual(512);
     expect(() =>
       validateSnapshot({ ...project(), preset, particles: Array.from(data) }),
+    ).not.toThrow();
+  }
+});
+test('lower particle budgets preserve the complete height instead of truncating the top', () => {
+  const p = createPreset('ribbon', 256);
+  const y = Array.from({ length: p.length / 8 }, (_, i) => p[i * 8 + 1]!);
+  expect(Math.min(...y)).toBeLessThan(-0.8);
+  expect(Math.max(...y)).toBeGreaterThan(0.8);
+});
+test('sculpture concept volumes stay editable, finite, bounded, and serializable', () => {
+  for (const concept of SCULPTURE_CONCEPTS) {
+    const p = createSculptureConcept(concept, 4096);
+    expect(p.length / 8).toBeGreaterThan(1000);
+    expect(p.length / 8).toBeLessThanOrEqual(4096);
+    expect(() =>
+      validateSnapshot({ ...project(), particles: Array.from(p) }),
     ).not.toThrow();
   }
 });

@@ -1,0 +1,47 @@
+# User-directed visual revision
+
+This revision supersedes conflicting visual/name/preset details in the original
+questionnaire and plan. The overall delivery goal remains a verified public
+deployment opened on the left monitor.
+
+## Confirmed new direction
+
+- Replace the name MOLT. New name is being chosen with the user.
+  CONSTRUCT is the current provisional display name, not a confirmed choice.
+- Matrix-inspired theme: deep black, restrained electric green, reflective
+  liquid metal, and an immersive digital/3D presentation.
+- Make the sculpture viewport fill the entire screen. Controls, inputs,
+  galleries, and status belong in floating overlays rather than side columns
+  that shrink the canvas.
+- Provide browser fullscreen with an explicit user-gesture entry control,
+  plus a way to hide/reveal the overlays. Fullscreen entry and overlay hiding
+  have been verified in native Chrome.
+- Replace elementary preset volumes with complete, intentionally modeled,
+  recognizable sculptures. The user requested brainstorming before settling
+  the subjects. Presets must remain genuinely editable liquid state.
+
+## Sculpture candidates under discussion
+
+- Sentinel: mechanical squid with a head and flowing tendrils.
+- Oracle: a serene face emerging from liquid metal.
+- Serpent: coiled snake with elevated head and looping body.
+- Bonsai: branching metallic tree with suspended droplet foliage.
+- Phoenix: rising bird with sweeping, partially liquid wings.
+- Impossible Knot: intricate interwoven connected sculpture.
+
+These are brainstorm candidates, not a finalized selection. Human faces,
+thin tendrils, and branching shapes require deliberate modeling and sufficient
+simulation/surface detail; do not label a generic blob as one of these subjects.
+
+## Preserved requirements
+
+Pull/stretch, split/merge, freeze/thaw (partial and whole), four materials,
+gravity modes, local editable saves/backups, undo/redo, clean high-resolution
+images, subtle sound/mute, no paid services, a green verify gate, public
+deployment, and real desktop/live verification remain required.
+
+All six candidates now have editable particle models and generated gallery
+previews. They remain draft subjects for discussion. Legacy abstract presets and
+the original .molt backup format remain import-compatible; new exports use
+.construct. Sentinel and Bonsai selection/rendering have been inspected in
+Chrome. Public deployment and left-monitor placement remain unverified.

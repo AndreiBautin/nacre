@@ -9,6 +9,20 @@ Prioritize silent failures: unbounded allocations, malformed imports, frozen
 anchor drift, save round trips, and history correctness. Browser QA must
 exercise actual GPU rendering and interaction on the user's machine.
 
+The current suite has 33 checks across config, project/storage, gesture, and
+GPU test files. The GPU suite uses the production WGSL and render adapter via
+Dawn's Node bindings. It fails if no GPU adapter exists; CI installs software
+Vulkan rather than silently skipping graphics tests. Render artifacts are
+written under ignored artifacts/. Vite excludes this directory from its
+watcher to avoid Windows EBUSY crashes when image viewers lock QA output.
+
+`node scripts/benchmark-gpu.mjs` measures native offscreen rendering separately
+from browser FPS. `node scripts/preview-sculptures.mjs` renders sculpture
+concepts for design review; it does not select the final release lineup.
+
+Chrome acceptance evidence and remaining checks are in VERIFICATION.md. No
+native test result is used as a claim that a live-origin workflow passed.
+
 ## Deliberately not tested
 
 Do not unit-test CSS styling or mirror every handler. Judge the rendered

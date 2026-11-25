@@ -1,4 +1,4 @@
-export const FIELD_SIZE = 96;
+export const FIELD_SIZE = 160;
 export const NEIGHBOR_LIMIT = 256;
 export const REST_DISTANCE = 0.137;
 export const SUPPORT_RADIUS = 0.28;

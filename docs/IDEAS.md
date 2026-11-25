@@ -1,6 +1,6 @@
 # Project ideas
 
-## Liquid sculpture studio — selected, awaiting design and plan approval
+## Liquid sculpture studio — selected, plan approved, implementation underway
 
 An interactive 3D creative studio for pouring, pulling, twisting, splitting,
 merging, and selectively freezing liquid into sculptures. Strong technical
@@ -10,7 +10,7 @@ Proposed creative loop: pour -> manipulate -> freeze selected areas -> keep
 liquid flowing around them -> compose materials and lighting -> export.
 
 The user requested design questions first, then a concrete plan for approval.
-Implementation follows approval. The completion target includes a working
+The plan was approved after the questionnaire. The completion target includes a working
 deployment, verification on the actual desktop, and the deployed app open on
 the left monitor. Do not treat this document as an approved feature list.
 

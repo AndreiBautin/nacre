@@ -299,7 +299,15 @@ export class FluidGPU {
     );
     p.set([...b.right, MATERIALS.indexOf(settings.material)], 24);
     p.set([...b.up, settings.time ?? 0], 28);
-    p.set([output ? 1 : 0, 0, 0, 0], 32);
+    p.set(
+      [
+        output ? 1 : 0,
+        0,
+        output?.width ?? this.target.width,
+        output?.height ?? this.target.height,
+      ],
+      32,
+    );
     this.device.queue.writeBuffer(this.uniform, 0, p);
     const encoder = this.device.createCommandEncoder();
     const dispatch = (

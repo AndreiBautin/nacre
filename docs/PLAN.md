@@ -1,6 +1,6 @@
 # MOLT implementation and delivery plan
 
-Status: proposed; awaiting user approval. No feature code has been written.
+Status: approved by the user (reply 1). Implementation and verification underway.
 
 ## Intended result
 
@@ -12,10 +12,11 @@ and be left open on the left monitor after verification.
 ## Architecture decision
 
 Use a static TypeScript application with Vite, a lightweight UI, GPU compute
-and rendering, and IndexedDB persistence. Three.js WebGPURenderer is the
-initial rendering candidate; use a dedicated GPU adapter to isolate rendering
-and shader implementation details. Confirm required compute/render behavior in
-the first technical milestone and lock the selected dependencies.
+and rendering, and IndexedDB persistence. Three.js was the initial candidate;
+the implemented adapter uses WebGPU directly because the simulation, density
+field, and full-screen surface renderer share explicit buffers without a scene
+graph. Production WGSL shaders also run unchanged in native Dawn tests.
+Browser integration remains a separate acceptance check.
 
 The domain has real invariants: frozen particle anchors, bounded force and
 time-step inputs, particle conservation during splitting/merging, editable

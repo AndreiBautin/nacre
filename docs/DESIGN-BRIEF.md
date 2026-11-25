@@ -1,6 +1,6 @@
 # MOLT: liquid sculpture studio
 
-Status: questionnaire complete; implementation plan awaiting user approval.
+Status: questionnaire complete; implementation plan approved (user reply 1).
 Working name and identity: MOLT, selected by the builder at the user's request.
 Name is a working creative title, not a uniqueness or trademark claim.
 
@@ -24,7 +24,7 @@ Name is a working creative title, not a uniqueness or trademark claim.
 ## Delivery sequence
 
 The user requested questions one at a time, then an explicit plan approval
-before implementation. Questions have been answered; approval is still pending.
+before implementation. Questions were answered and the plan was approved.
 Use a single numbered prompt rather than duplicate native and text questions.
 
 Once approved, continue through build, verification, deployment, live browser

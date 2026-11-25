@@ -5,7 +5,53 @@ history. Application commands connect those rules to platform GPU, file, and
 storage adapters. UI dispatches commands; adapters do not import the UI.
 ESLint rejects forbidden core imports and direct ambient services.
 
-Initial startup trace: index.html loads src/main.ts. Vite compiles the strict
-TypeScript entry. src/platform/config.ts parses public environment values
-totally, falling back with warnings. The studio trace will be updated as the
-renderer and project commands are implemented.
+```
+ui/app.ts -> application/studio.ts -> core project/preset rules
+    |                |
+    +---------- platform GPU, storage, image, audio, runtime adapters
+```
+
+Core contains versioned snapshot validation, bounded history, camera math,
+deterministic preset volumes, and simulation parameters/reference integration.
+It has no browser or rendering dependencies. The UI composes services and
+passes clock/ID/storage into Studio. Lint enforces the dependency boundaries.
+
+## One edit, end to end
+
+`index.html` loads `src/main.ts`, which mounts `src/ui/app.ts`. Pointer down
+on the sculpture reads GPU positions through `FluidGPU.readParticles` in
+`src/platform/gpu.ts`. `src/core/camera.ts` maps the pointer to a camera ray,
+finds a particle under it, and establishes a camera-facing drag plane.
+
+`Studio.checkpoint` in `src/application/studio.ts` captures a validated snapshot
+for undo. Pointer moves update the GPU brush point and displacement. Each
+active frame dispatches the neighbor-grid and solver shaders from
+`src/platform/shaders.ts`, ping-ponging particle buffers. Frozen particles
+copy positions exactly and zero velocity; mobile particles receive neighbor
+forces, brush input, gravity, and bounded integration.
+
+Particles splat density and frozen weights into a 160-cubed field. A conversion
+pass writes a filtered 3D texture. A full-screen ray march finds the surface,
+estimates normals, and evaluates a procedural studio environment. Pieces
+separate and merge through density; there is no fixed-topology sculpture mesh.
+
+Autosave calls `Studio.save`. `validateSnapshot` in `src/core/project.ts`
+checks the state; `BrowserStore` in `src/platform/storage.ts` writes one
+IndexedDB transaction. Snapshots include positions, velocities, freeze flags,
+camera, material, light, and gravity. Capture uses an owned GPU texture and
+readback buffer, avoiding reliance on the canvas swapchain lifetime.
+`src/platform/image.ts` encodes pixels using an offscreen 2D canvas.
+
+## Trade-offs
+
+- Direct WebGPU allows the exact shaders to run in native tests but requires
+  a capable browser and more explicit resource management.
+- Neighbor pressure, cohesion, viscosity, and damping create artistic liquid;
+  this is not a scientific incompressible CFD solver.
+- Density ray marching supports topology changes, but field resolution limits
+  thin details and glass uses real-time optical approximations.
+- Local storage needs no account/server; backups provide portability, not sync.
+- Paused studios animate the Matrix ambience at a capped 10 fps, or redraw only
+  when dirty when reduced motion is requested. Hidden tabs stop simulation.
+  Capture uses more ray samples, four subpixel samples at high resolution, and
+  full output resolution without changing artwork state.

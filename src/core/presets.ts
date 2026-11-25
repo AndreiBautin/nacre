@@ -1,6 +1,17 @@
-import { seededRandom, type Preset } from './project';
+import {
+  seededRandom,
+  SCULPTURE_PRESETS,
+  type Preset,
+  type LegacyPreset,
+} from './project';
+import { createSculptureConcept, type SculptureConcept } from './sculptures';
 
-function distance(preset: Preset, x: number, y: number, z: number): number {
+function distance(
+  preset: LegacyPreset,
+  x: number,
+  y: number,
+  z: number,
+): number {
   switch (preset) {
     case 'orbital': {
       const y2 = y * Math.cos(1.05) - z * Math.sin(1.05);
@@ -45,14 +56,26 @@ function distance(preset: Preset, x: number, y: number, z: number): number {
     }
   }
 }
-export function createPreset(preset: Preset, limit = 2048): Float32Array {
+export function createPreset(preset: Preset, limit = 4096): Float32Array {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 4096)
+    throw new Error('Invalid sculpture particle budget.');
+  if (SCULPTURE_PRESETS.some((name) => name === preset))
+    return createSculptureConcept(preset as SculptureConcept, limit);
+  let spacing = 0.128;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const data = samplePreset(preset as LegacyPreset, spacing);
+    if (data.length / 8 <= limit) return data;
+    spacing *= Math.cbrt(data.length / (limit * 8)) * 1.02;
+  }
+  throw new Error('Could not sample the complete form within its budget.');
+}
+function samplePreset(preset: LegacyPreset, spacing: number): Float32Array {
   const random = seededRandom(831);
   const data: number[] = [];
-  const spacing = 0.128;
   for (let y = -1.2; y <= 1.4; y += spacing) {
     for (let z = -1.45; z <= 1.45; z += spacing) {
       for (let x = -1.45; x <= 1.45; x += spacing) {
-        if (distance(preset, x, y, z) > 0 || data.length >= limit * 8) continue;
+        if (distance(preset, x, y, z) > 0) continue;
         data.push(
           x + (random() - 0.5) * 0.012,
           y + (random() - 0.5) * 0.012,

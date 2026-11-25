@@ -1,2 +1,2 @@
-document.querySelector<HTMLDivElement>('#app')!.textContent =
-  'MOLT — Foundations ready';
+import './ui/theme.css';
+import './ui/app';

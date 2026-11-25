@@ -1,7 +1,7 @@
 export type Vec3 = [number, number, number];
 export const MATERIALS = ['chrome', 'gold', 'glass', 'pearl'] as const;
 export type Material = (typeof MATERIALS)[number];
-export const PRESETS = [
+export const LEGACY_PRESETS = [
   'orbital',
   'ribbon',
   'arch',
@@ -9,6 +9,16 @@ export const PRESETS = [
   'column',
   'tide',
 ] as const;
+export type LegacyPreset = (typeof LEGACY_PRESETS)[number];
+export const SCULPTURE_PRESETS = [
+  'sentinel',
+  'bonsai',
+  'serpent',
+  'phoenix',
+  'oracle',
+  'knot',
+] as const;
+export const PRESETS = [...SCULPTURE_PRESETS, ...LEGACY_PRESETS] as const;
 export type Preset = (typeof PRESETS)[number];
 export type Tool = 'pull' | 'divide' | 'freeze' | 'thaw' | 'orbit';
 export type Camera = { yaw: number; pitch: number; distance: number };
@@ -35,7 +45,7 @@ const finite = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v);
 export function validateSnapshot(input: unknown): Snapshot {
   if (!isRecord(input) || input['version'] !== 1)
-    throw new Error('This is not a supported MOLT project.');
+    throw new Error('This is not a supported sculpture project.');
   const {
     id,
     name,
@@ -92,6 +102,8 @@ export function validateSnapshot(input: unknown): Snapshot {
       throw new Error('A particle is outside the workspace.');
     if (field === 3 && value !== 0 && value !== 1)
       throw new Error('Project freeze data is invalid.');
+    if (field === 7 && value !== 0 && (value < 0.035 || value > 0.15))
+      throw new Error('Project particle sizing is invalid.');
   }
   if (deletedAt !== undefined && (!finite(deletedAt) || deletedAt < 0))
     throw new Error('Invalid deletion record.');

@@ -10,9 +10,9 @@ export function parseConfig(input: Record<string, unknown>): {
   const warnings: ConfigWarning[] = [];
   const raw = input['VITE_MAX_PARTICLES'];
   const parsed =
-    typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : 2048;
+    typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : 4096;
   const maxParticles =
-    Number.isInteger(parsed) && parsed >= 256 && parsed <= 4096 ? parsed : 2048;
+    Number.isInteger(parsed) && parsed >= 256 && parsed <= 4096 ? parsed : 4096;
   if (maxParticles !== parsed) warnings.push('invalid_particle_limit');
   const level = input['VITE_LOG_LEVEL'];
   const logLevel =

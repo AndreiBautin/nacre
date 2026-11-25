@@ -15,6 +15,7 @@ struct Params { a: vec4f, brush: vec4f, delta: vec4f, action: vec4f, eye: vec4f,
 @group(0) @binding(0) var<uniform> u: Params;
 fn cell(p: vec3f) -> vec3i { return clamp(vec3i(floor((p + 3.0) / .375)), vec3i(0), vec3i(15)); }
 fn index(c: vec3i) -> u32 { return u32(c.x + c.y * 16 + c.z * 256); }
+fn particleScale(p:Particle)->f32{return select(1.0,p.v.w/.117851,p.v.w>0.0);}
 `;
 export const gridShader =
   common +
@@ -47,9 +48,9 @@ export const simulationShader =
     if (u.a.w == 3.0) { frozen = 1.0; }
     if (u.a.w == 4.0) { frozen = 0.0; }
   }
-  if (frozen > .5) { dst[id.x] = Particle(vec4f(p, frozen), vec4f(0)); return; }
+  if (frozen > .5) { dst[id.x] = Particle(vec4f(p, frozen), vec4f(0,0,0,src[id.x].v.w)); return; }
   let dt = u.a.y;
-  if (dt <= 0.0) { dst[id.x] = Particle(vec4f(p, frozen), vec4f(v, 0)); return; }
+  if (dt <= 0.0) { dst[id.x] = Particle(vec4f(p, frozen), vec4f(v, src[id.x].v.w)); return; }
   var force = vec3f(0, -${GRAVITY} * u.a.z, 0);
   var averageV = vec3f(0); var total = 0.0;
   let c = cell(p);
@@ -64,11 +65,14 @@ export const simulationShader =
       if (j == id.x) { continue; }
       let offset = p - src[j].p.xyz;
       let d = length(offset);
-      if (d > .00001 && d < ${SUPPORT_RADIUS}) {
+      let sizeScale=(particleScale(src[id.x])+particleScale(src[j]))*.5;
+      let support=${SUPPORT_RADIUS}*sizeScale;
+      let rest=${REST_DISTANCE}*sizeScale;
+      if (d > .00001 && d < support) {
         let n = offset / d;
-        if (d < ${REST_DISTANCE}) { force += n * (${REST_DISTANCE} - d) * ${PRESSURE}.0; }
-        else { force -= n * (${SUPPORT_RADIUS} - d) * ${COHESION}.0; }
-        let w = max(0.0, 1.0 - d / ${SUPPORT_RADIUS});
+        if (d < rest) { force += n * (rest - d) * ${PRESSURE}.0; }
+        else { force -= n * (support - d) * ${COHESION}.0; }
+        let w = max(0.0, 1.0 - d / support);
         averageV += src[j].v.xyz * w; total += w;
       }
     }
@@ -89,7 +93,7 @@ export const simulationShader =
   if (p.y < floor) { p.y = floor; v.y = abs(v.y) * .12; v.x *= .94; v.z *= .94; }
   let clamped = clamp(p, vec3f(-2.65, floor, -2.65), vec3f(2.65));
   if (any(clamped != p)) { v *= -.1; }
-  dst[id.x] = Particle(vec4f(clamped, frozen), vec4f(v, 0));
+  dst[id.x] = Particle(vec4f(clamped, frozen), vec4f(v, src[id.x].v.w));
 }
 `;
 export const densityShader =
@@ -100,13 +104,15 @@ export const densityShader =
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(u.a.x)) { return; }
   let p = particles[id.x].p.xyz;
+  let radius=.117851*particleScale(particles[id.x]);
+  let reach=i32(ceil(2.5*radius/6.0*${FIELD_SIZE}.0));
   let center = vec3i(floor((p + 3.0) / 6.0 * ${FIELD_SIZE}.0));
-  for (var z = -4; z <= 4; z++) { for (var y = -4; y <= 4; y++) { for (var x = -4; x <= 4; x++) {
+  for (var z = -reach; z <= reach; z++) { for (var y = -reach; y <= reach; y++) { for (var x = -reach; x <= reach; x++) {
     let c = center + vec3i(x, y, z);
     if (any(c < vec3i(0)) || any(c >= vec3i(${FIELD_SIZE}))) { continue; }
     let q = (vec3f(c) + .5) / ${FIELD_SIZE}.0 * 6.0 - 3.0;
     let d2 = dot(p-q, p-q);
-    let value = u32(exp(-d2 * 72.0) * 2048.0);
+    let value = u32(exp(-d2/(radius*radius)) * 2048.0);
     let voxel=u32(c.x + c.y * ${FIELD_SIZE} + c.z * ${FIELD_SIZE * FIELD_SIZE})*2u;
     atomicAdd(&field[voxel], value);
     if(particles[id.x].p.w>.5){atomicAdd(&field[voxel+1u],value);}
@@ -135,7 +141,7 @@ struct Vertex { @builtin(position) position: vec4f, @location(0) uv: vec2f }
 }
 fn density(p: vec3f) -> f32 { return textureSampleLevel(volume, samp, (p + 3.0) / 6.0, 0).x; }
 fn normalAt(p:vec3f)->vec3f {
-  let e=.065;
+  let e=.035;
   let gradient=vec3f(density(p-vec3f(e,0,0))-density(p+vec3f(e,0,0)),density(p-vec3f(0,e,0))-density(p+vec3f(0,e,0)),density(p-vec3f(0,0,e))-density(p+vec3f(0,0,e)));
   return gradient/max(length(gradient),.00001);
 }
@@ -200,8 +206,8 @@ fn background(ro: vec3f, rd: vec3f) -> vec3f {
   return col;
 }
 fn aces(v: vec3f) -> vec3f { return clamp((v*(2.51*v+.03))/(v*(2.43*v+.59)+.14),vec3f(0),vec3f(1)); }
-@fragment fn fragment(in: Vertex) -> @location(0) vec4f {
-  let xy = (in.uv * 2.0 - 1.0) * vec2f(u.forward.w,1.0);
+fn shade(uv:vec2f)->vec3f {
+  let xy = (uv * 2.0 - 1.0) * vec2f(u.forward.w,1.0);
   let rd = normalize(u.forward.xyz + (u.right.xyz * xy.x + u.up.xyz * xy.y) * .4142);
   let ro = u.eye.xyz;
   let inv = 1.0 / rd;
@@ -263,8 +269,18 @@ fn aces(v: vec3f) -> vec3f { return clamp((v*(2.51*v+.03))/(v*(2.43*v+.59)+.14),
       col=mix(col,col*vec3f(.65,1.1,.8)+vec3f(.01,.1,.035),frozen*.55);
     }
   }
-  let vignette = 1.0 - .18 * dot(in.uv-.5,in.uv-.5);
+  let vignette = 1.0 - .18 * dot(uv-.5,uv-.5);
   col = pow(aces(col*vignette),vec3f(1.0/2.2));
-  return vec4f(col,1);
+  return col;
+}
+@fragment fn fragment(in:Vertex)->@location(0) vec4f{
+  if(u.settings.x<.5 || u.settings.z<1000.0){return vec4f(shade(in.uv),1);}
+  let pixel=1.0/u.settings.zw;
+  var color=vec3f(0);
+  for(var y=0;y<2;y++){for(var x=0;x<2;x++){
+    let offset=(vec2f(f32(x),f32(y))-.5)*.5;
+    color+=shade(in.uv+offset*pixel);
+  }}
+  return vec4f(color*.25,1);
 }
 `;

@@ -14,13 +14,13 @@ if errorlevel 1 (
   echo Port 4386 is already in use. Close that service and try again.
   goto :failed
 )
-start "MOLT local server" /min cmd /k "cd /d ""%~dp0"" && npm run dev"
+start "Construct local server" /min cmd /k "cd /d ""%~dp0"" && npm run dev"
 for /l %%i in (1,1,30) do (
   powershell -NoProfile -Command "try { $r=Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 http://127.0.0.1:4386; if ($r.StatusCode -eq 200) { exit 0 } } catch {}; exit 1"
   if not errorlevel 1 goto :ready
   ping -n 2 127.0.0.1 >nul
 )
-echo Server did not become ready. Check the MOLT local server window.
+echo Server did not become ready. Check the Construct local server window.
 goto :failed
 :ready
 start "" http://127.0.0.1:4386

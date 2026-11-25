@@ -3,7 +3,7 @@ import { parseConfig } from '../src/platform/config';
 test('malformed particle limits cannot allocate unbounded GPU memory', () => {
   expect(
     parseConfig({ VITE_MAX_PARTICLES: 'Infinity' }).config.maxParticles,
-  ).toBe(2048);
+  ).toBe(4096);
   expect(parseConfig({ VITE_MAX_PARTICLES: '-1' }).warnings).toEqual([
     'invalid_particle_limit',
   ]);
