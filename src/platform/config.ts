@@ -2,11 +2,12 @@ export type Config = {
   maxParticles: number;
   logLevel: 'debug' | 'info' | 'warn' | 'error';
 };
+type ConfigWarning = 'invalid_particle_limit' | 'invalid_log_level';
 export function parseConfig(input: Record<string, unknown>): {
   config: Config;
-  warnings: string[];
+  warnings: ConfigWarning[];
 } {
-  const warnings: string[] = [];
+  const warnings: ConfigWarning[] = [];
   const raw = input['VITE_MAX_PARTICLES'];
   const parsed =
     typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : 2048;

@@ -3,6 +3,15 @@ import ts from 'typescript-eslint';
 import globals from 'globals';
 const restrictions = [
   {
+    selector:
+      "CallExpression[callee.object.name='crypto'][callee.property.name=/^(randomUUID|getRandomValues)$/]",
+    message: 'Inject IDs and randomness through the runtime adapter.',
+  },
+  {
+    selector: "MemberExpression[object.name='process'][property.name='env']",
+    message: 'Read environment only in platform/config.',
+  },
+  {
     selector: "CallExpression[callee.object.name='console']",
     message:
       'Use the structured logger so level filtering and scalar-only events stay enforced.',
@@ -70,7 +79,7 @@ export default ts.config(
     },
   },
   {
-    files: ['src/platform/**/*.ts'],
+    files: ['src/platform/**/*.ts', 'src/application/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -86,14 +95,41 @@ export default ts.config(
     },
   },
   {
-    files: [
-      'src/platform/runtime.ts',
-      'src/platform/logger.ts',
-      'src/platform/storage.ts',
-      'src/platform/config.ts',
-    ],
-    rules: { 'no-restricted-syntax': 'off' },
+    files: ['src/core/**/*.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...['window', 'document', 'navigator', 'fetch'].map((name) => ({
+          name,
+          message: 'Browser APIs belong in platform adapters.',
+        })),
+      ],
+    },
   },
+  ...[
+    [
+      'runtime',
+      [
+        "callee.name='Date'",
+        "callee.object.name='Date'",
+        "callee.object.name='crypto'",
+      ],
+    ],
+    ['logger', ["callee.object.name='console'"]],
+    ['storage', ['indexedDB|localStorage|sessionStorage']],
+    ['config', ['MetaProperty', "object.name='process'"]],
+  ].map(([file, allowed]) => ({
+    files: [`src/platform/${file}.ts`],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...restrictions.filter(
+          (rule) =>
+            !allowed.some((fragment) => rule.selector.includes(fragment)),
+        ),
+      ],
+    },
+  })),
   {
     files: ['tests/**/*.ts', 'scripts/**/*.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

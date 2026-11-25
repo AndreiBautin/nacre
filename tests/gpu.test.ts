@@ -1,0 +1,267 @@
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { create, globals } from 'webgpu';
+import {
+  FluidGPU,
+  type RenderTarget,
+  type RenderSettings,
+} from '../src/platform/gpu';
+import { createPreset } from '../src/core/presets';
+import { MATERIALS, PRESETS } from '../src/core/project';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
+import { integrateIsolated } from '../src/core/simulation';
+
+Object.assign(globalThis, globals);
+const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : []);
+let device: GPUDevice;
+let engine: FluidGPU;
+const errors: string[] = [];
+function pngBytes(
+  width: number,
+  height: number,
+  pixels: Uint8ClampedArray,
+): Buffer {
+  const png = new PNG({ width, height });
+  png.data = Buffer.from(pixels);
+  return PNG.sync.write(png);
+}
+const settings: RenderSettings = {
+  camera: { yaw: 0.35, pitch: 0.23, distance: 6.4 },
+  material: 'chrome',
+  gravity: false,
+  light: 1,
+};
+beforeAll(async () => {
+  const adapter = await gpu.requestAdapter({
+    powerPreference: 'high-performance',
+  });
+  if (!adapter) throw new Error('GPU validation requires a WebGPU adapter.');
+  process.stdout.write(
+    `GPU validation adapter: ${adapter.info.description || adapter.info.device || adapter.info.architecture}\n`,
+  );
+  device = await adapter.requestDevice();
+  device.addEventListener('uncapturederror', (event) =>
+    errors.push(event.error.message),
+  );
+  let texture: GPUTexture | undefined;
+  const target: RenderTarget = {
+    width: 64,
+    height: 64,
+    getCurrentTexture: () => {
+      if (
+        !texture ||
+        texture.width !== target.width ||
+        texture.height !== target.height
+      ) {
+        texture?.destroy();
+        texture = device.createTexture({
+          size: [target.width, target.height],
+          format: 'rgba8unorm',
+          usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+        });
+      }
+      return texture;
+    },
+  };
+  engine = await FluidGPU.forTarget(device, target, 'rgba8unorm');
+}, 30000);
+afterAll(() => {
+  device?.destroy();
+});
+test('all production shaders compile and frozen anchors remain exact under gravity', async () => {
+  const initial = new Float32Array([
+    0, 0.7, 0, 1, 0, 0, 0, 0, 0.15, 0.7, 0, 0, 0, 0, 0, 0,
+  ]);
+  engine.load(initial);
+  for (let i = 0; i < 30; i++)
+    engine.draw({ ...settings, gravity: true }, 1 / 60, true);
+  const result = await engine.readParticles();
+  expect(Array.from(result.slice(0, 4))).toEqual([0, Math.fround(0.7), 0, 1]);
+  expect(result[9]).toBeLessThan(0.7);
+  expect(Array.from(result).every(Number.isFinite)).toBe(true);
+  expect(errors).toEqual([]);
+}, 30000);
+test('global thaw releases a frozen particle and freeze stops it exactly', async () => {
+  engine.load(new Float32Array([0, 0.7, 0, 1, 0, 0, 0, 0]));
+  engine.freezeAll(false);
+  engine.draw(settings, 0, false);
+  const thawed = await engine.readParticles();
+  expect(thawed[3]).toBe(0);
+  engine.draw({ ...settings, gravity: true }, 1 / 60, true);
+  expect((await engine.readParticles())[1]).toBeLessThan(0.7);
+  engine.freezeAll(true);
+  engine.draw(settings, 0, false);
+  const frozen = await engine.readParticles();
+  for (let i = 0; i < 10; i++)
+    engine.draw({ ...settings, gravity: true }, 1 / 60, true);
+  expect(await engine.readParticles()).toEqual(frozen);
+  expect(errors).toEqual([]);
+}, 30000);
+test('partial freeze anchors only selected particles while a pull moves liquid', async () => {
+  engine.load(
+    new Float32Array([-0.3, 0, 0, 0, 0, 0, 0, 0, 0.3, 0, 0, 0, 0, 0, 0, 0]),
+  );
+  engine.brush = {
+    point: [-0.3, 0, 0],
+    delta: [0, 0, 0],
+    radius: 0.2,
+    strength: 1,
+    active: true,
+    tool: 'freeze',
+  };
+  engine.draw(settings, 1 / 60, true);
+  const initial = await engine.readParticles();
+  expect(initial[3]).toBe(1);
+  expect(initial[11]).toBe(0);
+  engine.brush = {
+    point: [0.3, 0, 0],
+    delta: [0.1, 0.1, 0],
+    radius: 0.4,
+    strength: 1,
+    active: true,
+    tool: 'pull',
+  };
+  engine.draw(settings, 1 / 60, true);
+  const result = await engine.readParticles();
+  expect(result.slice(0, 4)).toEqual(initial.slice(0, 4));
+  expect(result[8]).toBeGreaterThan(0.35);
+  expect(result[9]).toBeGreaterThan(0.05);
+  engine.brush.active = false;
+  expect(errors).toEqual([]);
+}, 30000);
+test('GPU integration matches the scalar reference across free fall and floor collision', async () => {
+  engine.load(new Float32Array([0, 0.7, 0, 0, 0, 0, 0, 0]));
+  engine.brush.active = false;
+  let ref = { y: Math.fround(0.7), vy: 0 };
+  for (let i = 0; i < 120; i++) {
+    ref = integrateIsolated(ref.y, ref.vy, 1 / 60, true, false);
+    engine.draw({ ...settings, gravity: true }, 1 / 60, true);
+  }
+  const result = await engine.readParticles();
+  expect(result[1]).toBeCloseTo(ref.y, 5);
+  expect(result[5]).toBeCloseTo(ref.vy, 5);
+  expect(errors).toEqual([]);
+}, 30000);
+test('split actually disconnects a connected particle volume and pulling reconnects pieces', async () => {
+  const components = (data: Float32Array): number => {
+    const unseen = new Set(
+      Array.from({ length: data.length / 8 }, (_, i) => i),
+    );
+    let result = 0;
+    while (unseen.size) {
+      const first = unseen.values().next().value!;
+      const stack = [first];
+      unseen.delete(first);
+      result++;
+      while (stack.length) {
+        const i = stack.pop()!;
+        for (const j of unseen) {
+          if (
+            Math.hypot(
+              data[i * 8]! - data[j * 8]!,
+              data[i * 8 + 1]! - data[j * 8 + 1]!,
+              data[i * 8 + 2]! - data[j * 8 + 2]!,
+            ) < 0.28
+          ) {
+            unseen.delete(j);
+            stack.push(j);
+          }
+        }
+      }
+    }
+    return result;
+  };
+  const line = new Float32Array(
+    Array.from({ length: 9 }, (_, i) => [
+      (i - 4) * 0.12,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]).flat(),
+  );
+  expect(components(line)).toBe(1);
+  engine.load(line);
+  engine.brush = {
+    point: [0, 0, 0],
+    delta: [0, 0, 0],
+    radius: 0.8,
+    strength: 2,
+    active: true,
+    tool: 'divide',
+  };
+  for (let i = 0; i < 45; i++)
+    engine.draw(
+      { ...settings, camera: { yaw: 0, pitch: 0, distance: 6 } },
+      1 / 60,
+      true,
+    );
+  const split = await engine.readParticles();
+  expect(split.length).toBe(line.length);
+  expect(components(split)).toBeGreaterThan(1);
+  engine.load(
+    new Float32Array([-0.18, 0, 0, 0, 0, 0, 0, 0, 0.18, 0, 0, 0, 0, 0, 0, 0]),
+  );
+  expect(components(await engine.readParticles())).toBe(2);
+  engine.brush = {
+    point: [-0.18, 0, 0],
+    delta: [0.15, 0, 0],
+    radius: 0.2,
+    strength: 1,
+    active: true,
+    tool: 'pull',
+  };
+  engine.draw(settings, 1 / 60, true);
+  engine.brush.active = false;
+  for (let i = 0; i < 30; i++) engine.draw(settings, 1 / 60, true);
+  expect(components(await engine.readParticles())).toBe(1);
+  expect(errors).toEqual([]);
+}, 30000);
+test('density rendering produces distinct materials and valid high-resolution pixels', async () => {
+  mkdirSync('artifacts', { recursive: true });
+  engine.load(createPreset('orbital'));
+  engine.brush.active = false;
+  let chrome: Uint8ClampedArray | undefined;
+  for (const material of MATERIALS) {
+    const pixels = await engine.capture({ ...settings, material }, 1024, 768);
+    expect(pixels.length).toBe(1024 * 768 * 4);
+    expect(pixels.filter((_, i) => i % 4 === 3).every((v) => v === 255)).toBe(
+      true,
+    );
+    const colors = new Set<number>();
+    for (let i = 0; i < pixels.length; i += 4)
+      colors.add((pixels[i]! << 16) | (pixels[i + 1]! << 8) | pixels[i + 2]!);
+    expect(colors.size).toBeGreaterThan(1000);
+    if (material === 'chrome') chrome = pixels;
+    else expect(pixels).not.toEqual(chrome);
+    writeFileSync(`artifacts/${material}.png`, pngBytes(1024, 768, pixels));
+  }
+  const fourK = await engine.capture(settings, 3840, 2160);
+  writeFileSync('artifacts/capture-4k.png', pngBytes(3840, 2160, fourK));
+  expect(fourK.length).toBe(3840 * 2160 * 4);
+  expect(errors).toEqual([]);
+}, 30000);
+test('every preset conserves particles and remains finite through sustained simulation', async () => {
+  for (const preset of PRESETS) {
+    const initial = createPreset(preset);
+    engine.load(initial);
+    engine.brush.active = false;
+    for (let i = 0; i < 120; i++)
+      engine.draw({ ...settings, gravity: preset === 'tide' }, 1 / 60, true);
+    const result = await engine.readParticles();
+    expect(result.length).toBe(initial.length);
+    expect(Array.from(result).every(Number.isFinite)).toBe(true);
+    for (let i = 0; i < result.length; i += 8) {
+      expect(Math.abs(result[i]!)).toBeLessThanOrEqual(2.65);
+      expect(result[i + 1]!).toBeGreaterThanOrEqual(
+        preset === 'tide' ? -1.251 : -2.651,
+      );
+    }
+    const pixels = await engine.capture(settings, 640, 480);
+    writeFileSync(`artifacts/preset-${preset}.png`, pngBytes(640, 480, pixels));
+  }
+  expect(errors).toEqual([]);
+}, 30000);
