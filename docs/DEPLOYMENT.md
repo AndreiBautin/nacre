@@ -19,7 +19,9 @@ Sites account; no unlimited-hosting promise is made.
    a commit/hash record into dist/molt-verification.json.
 2. Use the Sites source helper with a current session-only source credential,
    an archive path outside the checkout, and commands containing
-   `["node", "scripts/deployment-gate.mjs"]`. The pre-push hook also runs verify.
+   `["node", "scripts/deployment-gate.mjs"]`. The pre-push hook runs the same
+   deployment gate, including verify, and recreates the hash record after Vite
+   replaces dist. Inspect the final archive for the record before saving.
 3. Save the returned exact pushed commit and matching archive with Sites.
    Public access is authorized by questionnaire choice 3; the registered Site
    currently starts private. Publish only the corresponding saved version.

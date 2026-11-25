@@ -1,2 +1,2 @@
 #!/bin/sh
-npm run verify || exit 1
+node scripts/deployment-gate.mjs || exit 1

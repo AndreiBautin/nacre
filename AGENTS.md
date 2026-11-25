@@ -15,3 +15,6 @@
 - Preserve Site identity in .openai/hosting.json.
 - Maintain start-app.bat with CRLF and port 4386 everywhere.
 - Commit at coherent verified milestones. No subagents are required.
+- The pre-push hook runs the deployment gate, which includes npm run verify.
+  Do not replace it with a bare verify: Vite rebuilds dist and erases the
+  commit/hash record required by the archive's live provenance check.
