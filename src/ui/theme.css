@@ -1203,7 +1203,7 @@ dialog::backdrop {
   --glass: linear-gradient(135deg, #242a32eb, #151b23ef);
 }
 .brand {
-  color: #edf1f7;
+  color: #252c35;
   text-shadow: none;
   font-family: system-ui, sans-serif;
   letter-spacing: 0.12em;
@@ -1213,10 +1213,18 @@ dialog::backdrop {
 }
 .brand-sub {
   letter-spacing: 0.06em;
-  color: #a5afbc;
+  color: #3b4652;
   font:
     11px/1.8 system-ui,
     sans-serif;
+}
+.save-status,
+.studio-head .eyebrow,
+.workspace-indicator,
+.artwork-label,
+.statusbar,
+.key-hint {
+  color: #36414e;
 }
 .gallery,
 .panel,
