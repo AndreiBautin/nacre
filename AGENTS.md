@@ -1,0 +1,14 @@
+# MOLT invariants
+
+- Follow docs/DESIGN-BRIEF.md and the approved docs/PLAN.md.
+- Run npm run verify before reporting completion and before publication.
+- Core owns project/simulation rules. Platform owns browser/GPU/storage APIs.
+- Frozen particles retain their exact anchors; do not implement freeze as a
+  visual material switch or stop motion globally for partial freeze.
+- Never replace split/merge fluid with a fixed-topology wobbling mesh.
+- Validate imported snapshots as unknown and cap memory allocations.
+- Keep the public site static: no secrets, accounts, telemetry, or paid APIs.
+- Use structured logging and injected clock/random/IDs.
+- Preserve Site identity in .openai/hosting.json.
+- Maintain start-app.bat with CRLF and port 4386 everywhere.
+- Commit at coherent verified milestones. No subagents are required.

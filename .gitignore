@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+*.local
+.env
+.sites/
+.openai/*.zip
+artifacts/
+*.log
