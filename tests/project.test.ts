@@ -70,8 +70,9 @@ test('oversized and malformed files fail before opening', () => {
   expect(() => parseProject(' '.repeat(2_000_001))).toThrow('too large');
   expect(() => parseProject('{broken')).toThrow();
 });
-test('all six presets are deterministic valid volumes and honor particle budgets', () => {
-  for (const preset of PRESETS) {
+test.each(PRESETS)(
+  '%s is deterministic, valid, and honors the particle budget',
+  (preset) => {
     const data = createPreset(preset, 512);
     expect(data).toEqual(createPreset(preset, 512));
     expect(data.length / 8).toBeGreaterThan(100);
@@ -79,24 +80,29 @@ test('all six presets are deterministic valid volumes and honor particle budgets
     expect(() =>
       validateSnapshot({ ...project(), preset, particles: Array.from(data) }),
     ).not.toThrow();
-  }
-});
+  },
+);
 test('lower particle budgets preserve the complete height instead of truncating the top', () => {
   const p = createPreset('ribbon', 256);
   const y = Array.from({ length: p.length / 8 }, (_, i) => p[i * 8 + 1]!);
   expect(Math.min(...y)).toBeLessThan(-0.8);
   expect(Math.max(...y)).toBeGreaterThan(0.8);
 });
-test('sculpture concept volumes stay editable, finite, bounded, and serializable', () => {
-  for (const concept of SCULPTURE_CONCEPTS) {
+test.each(SCULPTURE_CONCEPTS)(
+  '%s remains editable, finite, bounded, and serializable',
+  (concept) => {
     const p = createSculptureConcept(concept, 4096);
     expect(p.length / 8).toBeGreaterThan(1000);
     expect(p.length / 8).toBeLessThanOrEqual(4096);
     expect(() =>
-      validateSnapshot({ ...project(), particles: Array.from(p) }),
+      validateSnapshot({
+        ...project(),
+        preset: concept,
+        particles: Array.from(p),
+      }),
     ).not.toThrow();
-  }
-});
+  },
+);
 test('camera picking and drag planes agree at rotated viewpoints', () => {
   const camera = { yaw: 1.3, pitch: 0.5, distance: 6 };
   const b = cameraBasis(camera);

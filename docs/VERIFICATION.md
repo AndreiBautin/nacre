@@ -6,8 +6,11 @@ original visual direction. Name and sculpture lineup are still under discussion.
 
 ## Verified locally
 
-- The complete verify gate passed with 33 tests after the gesture/detail
+- The complete verify gate passed with 60 tests after the sculpture/detail
   refinements. Run it again after any subsequent source changes.
+- Preset determinism, full-budget validation, and sustained GPU checks now
+  report each preset separately. The former combined CPU test exceeded its
+  five-second timeout under desktop load; no assertions were removed.
 - Production WGSL shaders compile and execute through Dawn on the NVIDIA
   GeForce RTX 3060 Ti (D3D12 driver 32.0.16.1088).
 - GPU checks cover exact frozen anchors, global/partial thaw/freeze, split
@@ -90,6 +93,10 @@ or a guarantee under another workload. The earlier 96-cubed build measured
   was stopped, the launcher exited successfully, started Vite on 4386, opened
   Chrome, and served HTTP 200 containing the CONSTRUCT title. This launcher-owned
   process currently supplies the local preview.
+- Windows Display settings shows physical order 3 / 1 / 2. Left display 3 is
+  1920 x 1080 landscape at 100%; center display 1 is 2560 x 1440 at 100%; right
+  display 2 is portrait. The studio's fullscreen screenshot is 1920 x 1080.
+  Final live-origin fullscreen verification is still required.
 - Public deployment, anonymous HTTP/source-commit checks, real live-origin
   interaction/persistence/capture checks, and verified left-monitor placement.
 - No notification tool named PushNotification has been exposed in this session.

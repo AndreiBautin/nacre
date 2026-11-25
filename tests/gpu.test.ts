@@ -244,8 +244,9 @@ test('density rendering produces distinct materials and valid high-resolution pi
   expect(fourK.length).toBe(3840 * 2160 * 4);
   expect(errors).toEqual([]);
 }, 30000);
-test('every preset conserves particles and remains finite through sustained simulation', async () => {
-  for (const preset of PRESETS) {
+test.each(PRESETS)(
+  '%s conserves particles and remains finite through sustained simulation',
+  async (preset) => {
     const initial = createPreset(preset);
     engine.load(initial);
     engine.brush.active = false;
@@ -262,6 +263,7 @@ test('every preset conserves particles and remains finite through sustained simu
     }
     const pixels = await engine.capture(settings, 640, 480);
     writeFileSync(`artifacts/preset-${preset}.png`, pngBytes(640, 480, pixels));
-  }
-  expect(errors).toEqual([]);
-}, 30000);
+    expect(errors).toEqual([]);
+  },
+  30000,
+);
