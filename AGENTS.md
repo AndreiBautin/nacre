@@ -1,6 +1,9 @@
-# MOLT invariants
+# Liquid sculpture studio invariants
 
 - Follow docs/DESIGN-BRIEF.md and the approved docs/PLAN.md.
+- docs/DESIGN-REVISION.md supersedes their name, theme, layout, and preset details.
+- CONSTRUCT is a provisional display name. Preserve the legacy IndexedDB name
+  and .molt import compatibility when changing the visible identity.
 - Run npm run verify before reporting completion and before publication.
 - Core owns project/simulation rules. Platform owns browser/GPU/storage APIs.
 - Frozen particles retain their exact anchors; do not implement freeze as a

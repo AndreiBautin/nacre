@@ -33,35 +33,42 @@ try {
     getCurrentTexture: () => texture,
   };
   const engine = await FluidGPU.forTarget(device, target, 'rgba8unorm');
-  engine.load(createPreset('orbital'));
   const settings = {
     camera: { yaw: 0.35, pitch: 0.23, distance: 6.4 },
     material: 'chrome',
     gravity: false,
     light: 1,
   };
-  const timings = [];
-  for (let frame = 0; frame < 100; frame++) {
-    const start = performance.now();
-    engine.draw(settings, 1 / 60, true);
-    await device.queue.onSubmittedWorkDone();
-    if (frame >= 10) timings.push(performance.now() - start);
+  const scenes = [];
+  for (const preset of ['sentinel', 'bonsai', 'knot']) {
+    engine.load(createPreset(preset));
+    const timings = [];
+    for (let frame = 0; frame < 100; frame++) {
+      const start = performance.now();
+      engine.draw(settings, 1 / 60, true);
+      await device.queue.onSubmittedWorkDone();
+      if (frame >= 10) timings.push(performance.now() - start);
+    }
+    timings.sort((a, b) => a - b);
+    scenes.push({
+      preset,
+      particles: engine.count,
+      frames: timings.length,
+      medianMilliseconds: timings[Math.floor(timings.length * 0.5)],
+      p95Milliseconds: timings[Math.floor(timings.length * 0.95)],
+    });
   }
-  timings.sort((a, b) => a - b);
   if (errors.length) throw new Error(errors.join('\n'));
   const result = {
     kind: 'native-offscreen-gpu',
     resolution: '1920x1080',
-    particles: engine.count,
+    scenes,
     adapter: {
       vendor: adapter.info.vendor,
       architecture: adapter.info.architecture,
       device: adapter.info.device,
       description: adapter.info.description,
     },
-    frames: timings.length,
-    medianMilliseconds: timings[Math.floor(timings.length * 0.5)],
-    p95Milliseconds: timings[Math.floor(timings.length * 0.95)],
   };
   mkdirSync('artifacts', { recursive: true });
   writeFileSync(

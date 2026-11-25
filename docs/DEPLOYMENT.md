@@ -2,8 +2,9 @@
 
 Status: Site registered; publication pending the revised experience and checks.
 Retain the opaque project ID in .openai/hosting.json. The registered target is
-https://molt-liquid-studio.andreibautin94.chatgpt.site; its title/slug will need
-reconciliation after the replacement name is settled. It is not yet a live link.
+https://liquid-sculpture-studio.andreibautin94.chatgpt.site. The neutral slug
+keeps the public URL independent of the provisional replacement name.
+It is not yet a live link.
 
 Sites is already connected and accepts the static dist build. No new hosting
 account, backend, database service, paid API, or app runtime secret is needed.
@@ -34,7 +35,7 @@ helper stdin/session memory, never files or command arguments.
 
 ## Configuration and recovery
 
-Public VITE_LOG_LEVEL defaults to warn. VITE_MAX_PARTICLES defaults to 2048
+Public VITE_LOG_LEVEL defaults to warn. VITE_MAX_PARTICLES defaults to 4096
 and accepts 256–4096; invalid input degrades with a warning. No VITE_ variable
 may contain credentials. Port 4386 is pinned in every local launch reference.
 

@@ -102,7 +102,13 @@ export function validateSnapshot(input: unknown): Snapshot {
       throw new Error('A particle is outside the workspace.');
     if (field === 3 && value !== 0 && value !== 1)
       throw new Error('Project freeze data is invalid.');
-    if (field === 7 && value !== 0 && (value < 0.035 || value > 0.15))
+    // GPU readback serializes float32: its representation of .15 is slightly
+    // larger than the decimal literal. Accept the exact bounded GPU value.
+    if (
+      field === 7 &&
+      value !== 0 &&
+      (value < 0.035 || value > Math.fround(0.15))
+    )
       throw new Error('Project particle sizing is invalid.');
   }
   if (deletedAt !== undefined && (!finite(deletedAt) || deletedAt < 0))

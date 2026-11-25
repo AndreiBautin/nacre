@@ -61,6 +61,11 @@ not part of the deployment source or a public user gallery.
 
 ## Native performance evidence
 
+After the full sculpture refinement, native offscreen 1920 x 1080, 90 measured
+frames per sculpture: Sentinel (3,305 particles) median 2.6835 ms/p95 4.1657 ms;
+Bonsai (3,780) 2.5066/3.8314 ms; Knot (2,301) 2.2978/3.4359 ms. Same RTX 3060 Ti
+adapter below. These are native workload measurements, not browser FPS.
+
 The revised 160-cubed field and Matrix scene, 790 particles, native offscreen
 1920 x 1080, 90 measured frames: median 2.7261 ms; p95 5.1268 ms. The adapter
 identified NVIDIA / Ampere / nvidia-geforce-rtx-3060-ti. This is not browser FPS
@@ -79,7 +84,12 @@ or a guarantee under another workload. The earlier 96-cubed build measured
 - The complete verify gate after final source changes, launcher validation,
   documentation reconciliation, and deployment-gate rejection proof.
   The gate has now been observed rejecting the dirty checkout before building;
-  rejection of a clean but failing verification still needs a controlled check.
+  an isolated clean Git fixture with a deliberately failing verify command also
+  failed closed without authorizing a deployment artifact.
+- start-app.bat correctly refused occupied port 4386. After the owned dev server
+  was stopped, the launcher exited successfully, started Vite on 4386, opened
+  Chrome, and served HTTP 200 containing the CONSTRUCT title. This launcher-owned
+  process currently supplies the local preview.
 - Public deployment, anonymous HTTP/source-commit checks, real live-origin
   interaction/persistence/capture checks, and verified left-monitor placement.
 - No notification tool named PushNotification has been exposed in this session.

@@ -3,7 +3,7 @@
 A cinematic liquid sculpture studio. Pull reflective liquid into new forms,
 split and merge droplets, pin selected regions, and capture a clean 4K image.
 
-Deployment target: https://molt-liquid-studio.andreibautin94.chatgpt.site
+Deployment target: https://liquid-sculpture-studio.andreibautin94.chatgpt.site
 (not yet published). No account is needed for the planned public release.
 
 Requires Node 24 and a desktop browser with WebGPU. Run `start-app.bat`, or
