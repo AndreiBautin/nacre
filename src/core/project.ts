@@ -142,7 +142,14 @@ export function validateSnapshot(input: unknown): Snapshot {
 export function parseProject(text: string): Snapshot {
   if (text.length > MAX_FILE_BYTES)
     throw new Error('Project file is too large (2 MB maximum).');
-  const value: unknown = JSON.parse(text);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error(
+      'This file is not a valid sculpture backup. Choose a project exported by this studio.',
+    );
+  }
   return validateSnapshot(value);
 }
 export function safeDt(dt: number): number {

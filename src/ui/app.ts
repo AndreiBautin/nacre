@@ -36,6 +36,18 @@ for (const warning of warnings) log('warn', warning);
 const audio = new StudioAudio();
 let toastUntil = 0;
 function toast(message: string, error = false): void {
+  const dialog = document.querySelector<HTMLDialogElement>('dialog[open]');
+  if (dialog) {
+    let feedback = dialog.querySelector<HTMLElement>('.dialog-feedback');
+    if (!feedback) {
+      feedback = document.createElement('p');
+      feedback.className = 'dialog-feedback';
+      dialog.querySelector('.dialog-head')?.after(feedback);
+    }
+    feedback.setAttribute('role', error ? 'alert' : 'status');
+    feedback.classList.toggle('error', error);
+    feedback.textContent = message;
+  }
   const el = $('toast');
   el.textContent = message;
   el.classList.toggle('error', error);
@@ -209,6 +221,7 @@ function fileName(): string {
   );
 }
 async function showProjects(): Promise<void> {
+  $('projects-dialog').querySelector('.dialog-feedback')?.remove();
   const dialog = $<HTMLDialogElement>('projects-dialog');
   const projects = await store.list();
   const list = $('project-list');

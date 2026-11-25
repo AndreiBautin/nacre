@@ -75,18 +75,36 @@ identified NVIDIA / Ampere / nvidia-geforce-rtx-3060-ti. This is not browser FPS
 or a guarantee under another workload. The earlier 96-cubed build measured
 1.7146 ms median and is superseded. Remeasure after final sculpture changes.
 
-## Still required
+## Verified on the public deployment
 
-- Final replacement name and full-sculpture lineup/design.
-- Review the six draft sculpture subjects before calling the release lineup final.
-  Rendered previews are generated from the editable models in public/previews/.
-  Face detail and thin forms need further visual review.
-- Browser checks for all revised tools/materials, partial anchors under moving
-  liquid, controls hide/show, camera/brush input separation, backup import,
-  malformed import recovery, audio mute, and final 4K capture quality.
-- The complete verify gate after final source changes, launcher validation,
-  documentation reconciliation, and deployment-gate rejection proof.
-  The gate has now been observed rejecting the dirty checkout before building;
+- Sites reported succeeded for saved version 2, source commit
+  3e26a80d5acdcfbd613903f40c1ebe2195b64624. Access was read back as public.
+- A newly opened Chrome Incognito window loaded and rendered Sentinel without
+  signing in. Its public molt-verification.json displayed the same commit and
+  nine asset hashes as the inspected deployment archive.
+- Cloudflare rejects the Python HTTP client with error 1010. Independent HTTP
+  downloads/hash recomputation are unchecked; the browser was used normally,
+  without changing client identity or bypassing the service's check.
+- Release anchor check exported 3,305 particles with 383 painted frozen anchors.
+  After running with gravity enabled, a second live export retained every
+  anchor coordinate exactly while all 2,922 mobile particles changed position.
+  The browser displayed 60 FPS during this observed workload.
+- A partial Thaw stroke released 274 anchors and retained 109, confirmed in a
+  third exported backup. It did not indiscriminately thaw the entire artwork.
+- The live split brush visibly widened the gold knot. Undo enabled Redo, and
+  Redo reapplied the stroke; Undo returned to the original form.
+- Gold knot was saved. A Chrome reload restored its name, gold material,
+  zero gravity, and 2,301 particles on the deployed origin.
+- Live Capture image downloaded Gold knot.png: 3,252,427 bytes, 3840 x 2160.
+  The actual image was inspected: it contains the sculpture and environment
+  without control overlays, browser chrome, or the desktop pet.
+- A malformed backup left Gold knot/material/count intact. The error was
+  initially obscured by the modal backdrop. The corrected local build now
+  displays a readable persistent error inside the dialog; live recheck pending.
+
+## Launch, gate, and display evidence
+
+- The gate has been observed rejecting the dirty checkout before building;
   an isolated clean Git fixture with a deliberately failing verify command also
   failed closed without authorizing a deployment artifact.
 - start-app.bat correctly refused occupied port 4386. After the owned dev server
@@ -97,8 +115,14 @@ or a guarantee under another workload. The earlier 96-cubed build measured
   1920 x 1080 landscape at 100%; center display 1 is 2560 x 1440 at 100%; right
   display 2 is portrait. The studio's fullscreen screenshot is 1920 x 1080.
   Final live-origin fullscreen verification is still required.
-- Public deployment, anonymous HTTP/source-commit checks, real live-origin
-  interaction/persistence/capture checks, and verified left-monitor placement.
 - No notification tool named PushNotification has been exposed in this session.
+
+## Still required
+
+- Publish/recheck the modal feedback fix and complete the final verify gate.
+- Live valid backup import and camera/brush input separation checks.
+- Leave the live studio visibly fullscreen on the identified left monitor.
+- CONSTRUCT and the six subjects are working design choices, still open to
+  user feedback. Oracle is a stylized mask/bust rather than a realistic portrait.
 
 The goal is not complete until those delivery requirements have actual evidence.

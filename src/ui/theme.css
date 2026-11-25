@@ -851,6 +851,19 @@ dialog::backdrop {
   line-height: 1.8;
   margin: 20px 0;
 }
+.dialog-feedback {
+  padding: 12px 14px;
+  border: 1px solid #8fffab66;
+  background: #102b1b;
+  color: #c8ffda;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.dialog-feedback.error {
+  border-color: #d4ad71aa;
+  background: #392719;
+  color: #ffe1b5;
+}
 .dialog-footer {
   display: flex;
   justify-content: space-between;

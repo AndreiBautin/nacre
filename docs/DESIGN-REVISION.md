@@ -44,4 +44,5 @@ All six candidates now have editable particle models and generated gallery
 previews. They remain draft subjects for discussion. Legacy abstract presets and
 the original .molt backup format remain import-compatible; new exports use
 .construct. Sentinel and Bonsai selection/rendering have been inspected in
-Chrome. Public deployment and left-monitor placement remain unverified.
+Chrome. The public deployment is live and anonymous browser access is verified.
+Final fullscreen delivery on the left monitor remains to be verified.

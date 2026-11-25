@@ -9,7 +9,7 @@ Prioritize silent failures: unbounded allocations, malformed imports, frozen
 anchor drift, save round trips, and history correctness. Browser QA must
 exercise actual GPU rendering and interaction on the user's machine.
 
-The current suite has 33 checks across config, project/storage, gesture, and
+The current suite has 60 checks across config, project/storage, gesture, and
 GPU test files. The GPU suite uses the production WGSL and render adapter via
 Dawn's Node bindings. It fails if no GPU adapter exists; CI installs software
 Vulkan rather than silently skipping graphics tests. Render artifacts are

@@ -1,10 +1,10 @@
 # Deployment
 
-Status: Site registered; publication pending the revised experience and checks.
-Retain the opaque project ID in .openai/hosting.json. The registered target is
+Status: publicly deployed. Live-origin acceptance checks are being completed.
+Retain the opaque project ID in .openai/hosting.json. The live URL is
 https://liquid-sculpture-studio.andreibautin94.chatgpt.site. The neutral slug
 keeps the public URL independent of the provisional replacement name.
-It is not yet a live link.
+The initial verified release is commit 3e26a80d5acdcfbd613903f40c1ebe2195b64624.
 
 Sites is already connected and accepts the static dist build. No new hosting
 account, backend, database service, paid API, or app runtime secret is needed.
@@ -24,9 +24,12 @@ Sites account; no unlimited-hosting promise is made.
    replaces dist. Inspect the final archive for the record before saving.
 3. Save the returned exact pushed commit and matching archive with Sites.
    Public access is authorized by questionnaire choice 3; the registered Site
-   currently starts private. Publish only the corresponding saved version.
-4. Confirm succeeded status. Fetch the live HTML, referenced assets, and
-   verification JSON without owner authentication. Compare commit/hash evidence.
+   now uses public access. Publish only the corresponding saved version.
+4. Confirm succeeded status. Inspect the live HTML/assets and verification JSON
+   without owner authentication. Compare commit/hash evidence. Cloudflare rejects
+   the Python HTTP client with error 1010; do not change its identity to bypass
+   that check. Fresh Chrome Incognito access and the public verification JSON
+   were observed successfully instead.
 5. Exercise editing, persistence, import/export, and capture on the live origin.
    Identify the left monitor and visibly deliver the deployed app there.
 

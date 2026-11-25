@@ -68,7 +68,7 @@ test.each([
 );
 test('oversized and malformed files fail before opening', () => {
   expect(() => parseProject(' '.repeat(2_000_001))).toThrow('too large');
-  expect(() => parseProject('{broken')).toThrow();
+  expect(() => parseProject('{broken')).toThrow('not a valid sculpture backup');
 });
 test.each(PRESETS)(
   '%s is deterministic, valid, and honors the particle budget',

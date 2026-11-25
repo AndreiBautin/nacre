@@ -3,8 +3,8 @@
 A cinematic liquid sculpture studio. Pull reflective liquid into new forms,
 split and merge droplets, pin selected regions, and capture a clean 4K image.
 
-Deployment target: https://liquid-sculpture-studio.andreibautin94.chatgpt.site
-(not yet published). No account is needed for the planned public release.
+Live: https://liquid-sculpture-studio.andreibautin94.chatgpt.site
+Public access is verified in a fresh Incognito session; no account is needed.
 
 Requires Node 24 and a desktop browser with WebGPU. Run `start-app.bat`, or
 `npm ci` then `npm run dev`.
