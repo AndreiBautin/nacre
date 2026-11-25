@@ -45,4 +45,5 @@ previews. They remain draft subjects for discussion. Legacy abstract presets and
 the original .molt backup format remain import-compatible; new exports use
 .construct. Sentinel and Bonsai selection/rendering have been inspected in
 Chrome. The public deployment is live and anonymous browser access is verified.
-Final fullscreen delivery on the left monitor remains to be verified.
+The live studio has been verified in fullscreen on the identified left display;
+see VERIFICATION.md for evidence and limits.

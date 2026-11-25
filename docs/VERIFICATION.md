@@ -99,8 +99,21 @@ or a guarantee under another workload. The earlier 96-cubed build measured
   The actual image was inspected: it contains the sculpture and environment
   without control overlays, browser chrome, or the desktop pet.
 - A malformed backup left Gold knot/material/count intact. The error was
-  initially obscured by the modal backdrop. The corrected local build now
-  displays a readable persistent error inside the dialog; live recheck pending.
+  initially obscured by the modal backdrop. Commit
+  090b610d208e6562619c021d9bcd212f1af62c6a was published as saved version 3,
+  deployment appgdep_6b07038b0be88191b5d11564d47cd53e, status succeeded. After
+  refreshing the live page, the malformed fixture displayed a readable
+  persistent error inside the dialog while retaining Gold knot/2,301 particles.
+- Gold knot.construct was exported, Sentinel was selected (3,305 particles),
+  then the exported backup was imported through the native picker. It restored
+  Gold knot/gold/2,301 particles and autosaved successfully.
+- Orbiting changed camera yaw from 0.35 to -0.232 and pitch from 0.23 to 0.47.
+  A subsequent live backup retained all 2,301 particle records exactly compared
+  with the imported backup. Camera input did not silently sculpt the artwork.
+- The deployed studio was left in browser fullscreen. The accessibility tree
+  identified the live HTTPS document and Exit fullscreen; Chrome's fullscreen
+  notice named that same live domain. The 1920 x 1080 screenshot showed the
+  rendered gold knot, gallery, and floating controls without browser chrome.
 
 ## Launch, gate, and display evidence
 
@@ -110,19 +123,25 @@ or a guarantee under another workload. The earlier 96-cubed build measured
 - start-app.bat correctly refused occupied port 4386. After the owned dev server
   was stopped, the launcher exited successfully, started Vite on 4386, opened
   Chrome, and served HTTP 200 containing the CONSTRUCT title. This launcher-owned
-  process currently supplies the local preview.
+  preview process was stopped after verification; port 4386 was confirmed free.
 - Windows Display settings shows physical order 3 / 1 / 2. Left display 3 is
   1920 x 1080 landscape at 100%; center display 1 is 2560 x 1440 at 100%; right
   display 2 is portrait. The studio's fullscreen screenshot is 1920 x 1080.
-  Final live-origin fullscreen verification is still required.
+  The live fullscreen outcome above matches the uniquely identified left
+  landscape display's dimensions; the center display has different dimensions
+  and the right display is portrait. No display arrangement was changed.
 - No notification tool named PushNotification has been exposed in this session.
 
-## Still required
+## Design choices and verification limits
 
-- Publish/recheck the modal feedback fix and complete the final verify gate.
-- Live valid backup import and camera/brush input separation checks.
-- Leave the live studio visibly fullscreen on the identified left monitor.
 - CONSTRUCT and the six subjects are working design choices, still open to
   user feedback. Oracle is a stylized mask/bust rather than a realistic portrait.
+- Physical speaker output and other GPUs/browsers were not verified. Sound
+  synthesis and the mute control were exercised, including Chrome's audio
+  indicator; this does not establish a particular speaker/volume setting.
+- The GitHub Actions configuration is present; its remote execution was not
+  verified because this project's source is hosted in Sites' Git repository.
 
-The goal is not complete until those delivery requirements have actual evidence.
+The last code-bearing release was verified in the live browser. Subsequent
+documentation-only release bookkeeping must preserve its app asset hashes;
+the final reply records the exact published commit and verification outcome.
