@@ -38,6 +38,7 @@ export const simulationShader =
 @group(0) @binding(3) var<storage, read> heads: array<u32>;
 @group(0) @binding(4) var<storage, read> links: array<u32>;
 @group(0) @binding(5) var<storage, read_write> elasticRest: array<Particle>;
+fn stirHash(seed:f32)->f32{return fract(sin(seed*127.1+311.7)*43758.5453);}
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= u32(u.a.x)) { return; }
   var p = src[id.x].p.xyz;
@@ -83,8 +84,20 @@ export const simulationShader =
   if (total > 0.0) { force += (averageV / total - v) * ${VISCOSITY}.0; }
   if (u.right.w > 5.5) {
     let rest=elasticRest[id.x].p.xyz;
-    // No clock-driven displacement: weight, neighbors and the hand supply energy.
+    // Physical settling plus small local impulses, never whole-body scaling.
     force=force*.08+vec3f(0,-${GRAVITY}*.92*u.a.z,0)+(rest-p)*${SLIME_STIFFNESS}.0-v*${SLIME_DAMPING}.0;
+    if(u.action.z>.5){
+      for(var zone=0u;zone<2u;zone++){
+        let phase=u.up.w/3.4+f32(zone)*.5;
+        let beat=floor(phase)+f32(zone)*137.0;
+        let centre=elasticRest[min(u32(stirHash(beat)*u.a.x),u32(u.a.x)-1u)].p.xyz;
+        let raw=centre*.8+vec3f(stirHash(beat+2.0)-.5,stirHash(beat+3.0)-.5,stirHash(beat+4.0)-.5)*.7;
+        let axis=raw/max(length(raw),.01);
+        let envelope=pow(sin(fract(phase)*3.14159265),2.0);
+        let gap=rest-centre;
+        force+=axis*1.8*envelope*exp(-dot(gap,gap)/.28);
+      }
+    }
   }
   v = (v + clamp(force, vec3f(-100), vec3f(100)) * dt) * exp(-${DAMPING} * dt);
   if (u.action.x > .5 && weight > 0.0) {

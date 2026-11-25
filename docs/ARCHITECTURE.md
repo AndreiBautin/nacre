@@ -62,8 +62,11 @@ readback buffer, avoiding reliance on the canvas swapchain lifetime.
 
 `platform/gpu.ts` keeps an elastic rest-particle buffer initialized from loaded
 positions. `platform/shaders.ts` adds a weak elastic return, stronger
-damping and gravity to the neighbor solver for Slime, with no clock-driven
-position changes. Pull and split also update rest anchors,
+damping and gravity to the neighbor solver for Slime, with no procedural
+position changes. Two weak, localized force envelopes keep small regions
+moving after settling; they pick actual rest particles and ease in and out.
+The force passes through the same damped integration, never direct scaling
+or displacement. Reduced motion disables the idle stirring. Pull and split also update rest anchors,
 so edited volumes keep their new form. Frozen particles return before any
 integration. Saving still serializes actual positions; loading rebases elastic
 memory there. Thickness-dependent refraction, absorption and scattering give

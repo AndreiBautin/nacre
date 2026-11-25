@@ -30,6 +30,7 @@ export type RenderSettings = {
   gravity: boolean;
   light: number;
   time?: number;
+  slimeIdle?: boolean;
 };
 export interface RenderTarget {
   width: number;
@@ -306,7 +307,15 @@ export class FluidGPU {
     );
     p.set([...this.brush.point, this.brush.radius], 4);
     p.set([...this.brush.delta, this.brush.strength], 8);
-    p.set([this.brush.active ? 1 : 0, this.wholeFreeze, 0, 0], 12);
+    p.set(
+      [
+        this.brush.active ? 1 : 0,
+        this.wholeFreeze,
+        settings.material === 'slime' && settings.slimeIdle !== false ? 1 : 0,
+        0,
+      ],
+      12,
+    );
     p.set([...b.eye, settings.light], 16);
     p.set(
       [

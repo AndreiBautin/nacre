@@ -23,4 +23,4 @@
 
 - Slime uses elastic particle physics while playing, including on startup. Pause holds its actual particles still. Other animated finishes use shading. Never auto-orbit the camera; frozen anchors stay exact. Keep legacy material indices stable.
 
-- Slime must settle naturally: no time-dependent force, scaling, or procedural whole-body displacement. Keep it viscous and translucent.
+- Slime idle motion uses weak, localized physical impulses after the user requested continued subtle motion. Never scale, rotate, or displace the whole body procedurally. With idle stirring disabled, supplied energy must decay naturally. Keep the material viscous and translucent.

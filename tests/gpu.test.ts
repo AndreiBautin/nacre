@@ -139,7 +139,12 @@ test('Slime settles from supplied energy and has no time-driven breathing', asyn
     let earlyEnergy = 0;
     for (let frame = 1; frame <= 120; frame++) {
       engine.draw(
-        { ...settings, material: 'slime', time: timeOffset + frame / 60 },
+        {
+          ...settings,
+          material: 'slime',
+          slimeIdle: false,
+          time: timeOffset + frame / 60,
+        },
         1 / 60,
         true,
       );
@@ -167,6 +172,49 @@ test('Slime settles from supplied energy and has no time-driven breathing', asyn
   expect(
     Math.hypot(first.particles[0]!, first.particles[1]!, first.particles[2]!),
   ).toBeLessThan(0.03);
+  expect(errors).toEqual([]);
+}, 30000);
+
+test('Slime keeps subtle localized motion after initial settling, with an unchanged camera', async () => {
+  const initial = createPreset('fold', 512);
+  engine.load(initial);
+  engine.brush.active = false;
+  const slime = { ...settings, material: 'slime' as const, gravity: false };
+  for (let frame = 1; frame <= 300; frame++)
+    engine.draw({ ...slime, time: frame / 60 }, 1 / 60, true);
+  const settled = await engine.readParticles();
+  const before = await engine.capture({ ...slime, time: 5 }, 320, 240);
+  for (let frame = 301; frame <= 420; frame++)
+    engine.draw({ ...slime, time: frame / 60 }, 1 / 60, true);
+  const later = await engine.readParticles();
+  let maximum = 0,
+    total = 0;
+  for (let i = 0; i < later.length; i += 8) {
+    const distance = Math.hypot(
+      later[i]! - settled[i]!,
+      later[i + 1]! - settled[i + 1]!,
+      later[i + 2]! - settled[i + 2]!,
+    );
+    maximum = Math.max(maximum, distance);
+    total += distance;
+  }
+  expect(maximum).toBeGreaterThan(0.025);
+  expect(maximum).toBeLessThan(0.2);
+  expect(total / engine.count).toBeGreaterThan(0.008);
+  const after = await engine.capture({ ...slime, time: 7 }, 320, 240);
+  let changed = 0;
+  for (let i = 0; i < before.length; i += 4)
+    if (
+      Math.abs(before[i]! - after[i]!) +
+        Math.abs(before[i + 1]! - after[i + 1]!) +
+        Math.abs(before[i + 2]! - after[i + 2]!) >
+      10
+    )
+      changed++;
+  expect(changed).toBeGreaterThan(300);
+  expect(slime.camera).toEqual(settings.camera);
+  writeFileSync('artifacts/slime-idle-before.png', pngBytes(320, 240, before));
+  writeFileSync('artifacts/slime-idle-after.png', pngBytes(320, 240, after));
   expect(errors).toEqual([]);
 }, 30000);
 

@@ -85,7 +85,11 @@ let lastSceneFrame = 0;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let materialTime = 0;
 function viewSettings() {
-  return { ...studio.project, time: materialTime };
+  return {
+    ...studio.project,
+    time: materialTime,
+    slimeIdle: !reducedMotion.matches,
+  };
 }
 let pointer:
   | {

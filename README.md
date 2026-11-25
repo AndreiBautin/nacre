@@ -43,4 +43,5 @@ Reduced motion holds the finish still. Chrome, Gold, Glass and Pearl remain avai
 Slime is the default: translucent, viscous particles sag and settle under their own
 weight. Pause holds the shape; frozen regions stay pinned. Pulling updates
 the elastic resting shape, so edits do not snap back. The camera stays put.
-There is no repeating idle deformation. Reduced motion disables automatic playback.
+Gentle local stirring keeps small regions slowly moving after settling;
+the whole sculpture does not pulse or rotate. Reduced motion disables automatic playback.
