@@ -19,7 +19,11 @@ original visual direction. Name and sculpture lineup are still under discussion.
   material variation, and 3840 x 2160 readback.
 - Core/IndexedDB checks cover backup validation and round trips, import bounds,
   deterministic preset generation, camera picking, bounded history, and tombstones.
-- On 2026-11-26, `npm run verify` passed 148 tests. Archive and Dawn checks
+- On 2026-11-26, `npm run verify` passed 157 tests. A repeated playground GPU
+  failure releases one held contact, disables the material dock, reset, pause,
+  and particle controls, ignores later material, reset, pause, and particle
+  keys, keeps `GPU DISCONNECTED`, and still invokes Reload. This is injected
+  wiring, not native device-loss or browser acceptance. Archive and Dawn checks
   accept a GPU readback of anchors authored at ±2.9, which is `Math.fround(2.9)`,
   keep frozen positions and negative zero, and reject the next float past that
   edge. The moving solver still clamps mobile particles to ±2.65. This native

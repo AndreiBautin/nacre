@@ -2,7 +2,15 @@ import './playground.css';
 import { materialScenes } from '../application/materials';
 import { cameraBasis, pointOnPlane, pointerRay } from '../core/camera';
 import type { Camera, Vec3 } from '../core/project';
-import type { MaterialInteraction } from '../core/materials/types';
+import {
+  bindFullscreenControl,
+  bindMaterialShortcuts,
+} from './playground-controls';
+import {
+  createPlaygroundFailure,
+  guardSimulationCommands,
+} from './playground-failure';
+import { createMaterialPointer } from './playground-input';
 import { MaterialRenderer } from '../platform/material-renderer';
 import { runtime } from '../platform/runtime';
 import { createLogger } from '../platform/logger';
@@ -43,32 +51,40 @@ let geometryDirty = true;
 let scene = materialScenes[0]!;
 let engine = scene.create({ seed: 26, budget });
 const camera: Camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
-let interaction: MaterialInteraction | undefined;
-const pendingEdges: MaterialInteraction[] = [];
-function enqueueEdge(input: MaterialInteraction): void {
-  if (pendingEdges.length >= 16) pendingEdges.shift();
-  pendingEdges.push(input);
-}
-let dragging = false;
-let orbiting = false;
-let lastX = 0;
-let lastY = 0;
+const pointers = createMaterialPointer();
+const simulationControls: HTMLButtonElement[] = [
+  element('material-reset'),
+  pause,
+  element('material-particles'),
+  ...root.querySelectorAll<HTMLButtonElement>('[data-material]'),
+];
+const stageFailure = createPlaygroundFailure({
+  status,
+  controls: simulationControls,
+  releaseHeld() {
+    releaseCapture(pointers.end());
+  },
+  presentError(message, onReload) {
+    const error = element('material-error');
+    error.textContent = message;
+    const reload = document.createElement('button');
+    reload.type = 'button';
+    reload.textContent = 'Reload';
+    reload.addEventListener('click', onReload);
+    error.append(reload);
+    error.hidden = false;
+  },
+  reload() {
+    location.reload();
+  },
+});
 let plane: Vec3 = [0, 0, 0];
-let lastPoint: Vec3 = [0, 0, 0];
 let lastFrame = 0;
 let samples = 0;
 let elapsed = 0;
 function failure(message: string): void {
   healthy = false;
-  const error = element('material-error');
-  error.textContent = message;
-  const reload = document.createElement('button');
-  reload.textContent = 'Reload';
-  reload.addEventListener('click', () => location.reload());
-  error.append(reload);
-  error.hidden = false;
-  status.textContent = 'GPU DISCONNECTED';
-  log('error', 'gpu_failure');
+  if (stageFailure.enter(message)) log('error', 'gpu_failure');
 }
 function pauseLabel(): void {
   needsDraw = true;
@@ -80,6 +96,7 @@ function pauseLabel(): void {
   pause.title = paused ? 'Play' : 'Pause';
 }
 function select(id: string): void {
+  if (!stageFailure.acceptSolverCommand()) return;
   const next =
     materialScenes.find((item) => item.id === id) ?? materialScenes[0];
   scene = next;
@@ -92,12 +109,9 @@ function select(id: string): void {
     distance: scene.id === 'smoke' ? 7.1 : 6.4,
     targetY: scene.id === 'smoke' ? 0.3 : scene.id === 'silk' ? 0.35 : -0.5,
   });
-  interaction = undefined;
-  pendingEdges.length = 0;
-  dragging = false;
-  orbiting = false;
+  releaseCapture(pointers.discard());
+  pointers.hover = next.hover;
   plane = [0, 0, 0];
-  lastPoint = [0, 0, 0];
   label.textContent = scene.name;
   hint.textContent = scene.hint;
   for (const button of root!.querySelectorAll<HTMLButtonElement>(
@@ -119,18 +133,14 @@ for (const button of root.querySelectorAll<HTMLButtonElement>(
   button.addEventListener('click', () =>
     select(button.dataset['material'] ?? 'slime'),
   );
-element('material-reset').addEventListener('click', () => {
-  engine.reset();
-  needsDraw = true;
-  geometryDirty = true;
-  interaction = undefined;
-  pendingEdges.length = 0;
-});
+element('material-reset').addEventListener('click', () => resetMaterial());
 pause.addEventListener('click', () => {
+  if (!stageFailure.acceptSolverCommand()) return;
   paused = !paused;
   pauseLabel();
 });
 function toggleParticles(): void {
+  if (!stageFailure.acceptSolverCommand()) return;
   particleMode = !particleMode;
   needsDraw = true;
   const button = element<HTMLButtonElement>('material-particles');
@@ -142,14 +152,8 @@ function toggleParticles(): void {
   button.title = particleMode ? 'Show surface (P)' : 'Show particles (P)';
 }
 element('material-particles').addEventListener('click', toggleParticles);
-element('material-fullscreen').addEventListener('click', () => {
-  void (
-    document.fullscreenElement
-      ? document.exitFullscreen()
-      : root.requestFullscreen()
-  ).catch(() => {
-    status.textContent = 'FULLSCREEN UNAVAILABLE';
-  });
+bindFullscreenControl(element('material-fullscreen'), document, root, () => {
+  stageFailure.writeStatus('FULLSCREEN UNAVAILABLE');
 });
 function pointer(event: PointerEvent): Vec3 {
   const rect = canvas.getBoundingClientRect();
@@ -167,103 +171,89 @@ function pointer(event: PointerEvent): Vec3 {
   );
 }
 canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+function releaseCapture(pointerId: number | undefined): void {
+  if (pointerId === undefined) return;
+  if (canvas.hasPointerCapture(pointerId))
+    canvas.releasePointerCapture(pointerId);
+}
 canvas.addEventListener('pointerdown', (event) => {
-  canvas.setPointerCapture(event.pointerId);
-  lastX = event.clientX;
-  lastY = event.clientY;
-  if (event.button === 2) {
-    orbiting = true;
-    return;
-  }
-  dragging = true;
-  const rect = canvas.getBoundingClientRect();
-  const ray = pointerRay(
-    camera,
-    ((event.clientX - rect.left) / rect.width) * 2 - 1,
-    1 - ((event.clientY - rect.top) / rect.height) * 2,
-    rect.width / rect.height,
-  );
-  let best = Infinity;
-  plane = [0, 0, 0];
-  const data = engine.frame.positions;
-  for (let i = 0; i < engine.frame.count; i++) {
-    const p: Vec3 = [data[i * 3]!, data[i * 3 + 1]!, data[i * 3 + 2]!];
-    const dx = p[0] - ray.origin[0];
-    const dy = p[1] - ray.origin[1];
-    const dz = p[2] - ray.origin[2];
-    const t =
-      dx * ray.direction[0] + dy * ray.direction[1] + dz * ray.direction[2];
-    const d = Math.hypot(
-      dx - ray.direction[0] * t,
-      dy - ray.direction[1] * t,
-      dz - ray.direction[2] * t,
+  if (!stageFailure.acceptSolverCommand()) return;
+  if (!pointers.acceptsDown(event.pointerId, event.button)) return;
+  if (event.button === 0) {
+    const rect = canvas.getBoundingClientRect();
+    const ray = pointerRay(
+      camera,
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      1 - ((event.clientY - rect.top) / rect.height) * 2,
+      rect.width / rect.height,
     );
-    if (t > 0 && t < best && d < Math.max(0.25, engine.frame.radii[i]!)) {
-      best = t;
-      plane = p;
+    let best = Infinity;
+    plane = [0, 0, 0];
+    const data = engine.frame.positions;
+    for (let i = 0; i < engine.frame.count; i++) {
+      const p: Vec3 = [data[i * 3]!, data[i * 3 + 1]!, data[i * 3 + 2]!];
+      const dx = p[0] - ray.origin[0];
+      const dy = p[1] - ray.origin[1];
+      const dz = p[2] - ray.origin[2];
+      const t =
+        dx * ray.direction[0] + dy * ray.direction[1] + dz * ray.direction[2];
+      const d = Math.hypot(
+        dx - ray.direction[0] * t,
+        dy - ray.direction[1] * t,
+        dz - ray.direction[2] * t,
+      );
+      if (t > 0 && t < best && d < Math.max(0.25, engine.frame.radii[i]!)) {
+        best = t;
+        plane = p;
+      }
     }
   }
-  lastPoint = pointer(event);
-  interaction = {
-    point: lastPoint,
-    delta: [0, 0, 0],
-    radius: 0.65,
-    strength: 1,
-    mode: event.shiftKey ? 'secondary' : 'primary',
-    phase: 'start',
-  };
-  enqueueEdge(interaction);
+  const result = pointers.down({
+    pointerId: event.pointerId,
+    button: event.button,
+    shiftKey: event.shiftKey,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    point: event.button === 0 ? pointer(event) : [0, 0, 0],
+  });
+  if (result.capture) canvas.setPointerCapture(result.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
-  if (orbiting) {
+  if (!stageFailure.acceptSolverCommand()) return;
+  const kind = pointers.moveKind(event.pointerId);
+  if (kind === 'ignore') return;
+  if (kind === 'orbit') {
+    const delta = pointers.orbitMove(event.clientX, event.clientY);
     needsDraw = true;
-    camera.yaw -= (event.clientX - lastX) * 0.006;
+    camera.yaw -= delta.dx * 0.006;
     camera.pitch = Math.max(
       -0.65,
-      Math.min(1.15, camera.pitch + (event.clientY - lastY) * 0.006),
+      Math.min(1.15, camera.pitch + delta.dy * 0.006),
     );
-  } else if (dragging || scene.hover) {
-    const point = pointer(event);
-    interaction = {
-      point,
-      delta: [
-        point[0] - lastPoint[0],
-        point[1] - lastPoint[1],
-        point[2] - lastPoint[2],
-      ],
-      radius: 0.65,
-      strength: 1,
-      mode: event.shiftKey ? 'secondary' : 'primary',
-      phase: 'move',
-    };
-    lastPoint = point;
+    return;
   }
-  lastX = event.clientX;
-  lastY = event.clientY;
+  pointers.contactMove({
+    pointerId: event.pointerId,
+    button: event.button,
+    shiftKey: event.shiftKey,
+    clientX: event.clientX,
+    clientY: event.clientY,
+    point: pointer(event),
+  });
 });
 function release(event: PointerEvent): void {
-  dragging = false;
-  orbiting = false;
-  if (canvas.hasPointerCapture(event.pointerId))
-    canvas.releasePointerCapture(event.pointerId);
-  if (interaction)
-    interaction = { ...interaction, delta: [0, 0, 0], phase: 'end' };
-  if (interaction) enqueueEdge(interaction);
+  releaseCapture(pointers.end(event.pointerId));
 }
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
-canvas.addEventListener('lostpointercapture', () => {
-  if (dragging && interaction) {
-    interaction = { ...interaction, delta: [0, 0, 0], phase: 'end' };
-    enqueueEdge(interaction);
-  }
-  dragging = false;
-  orbiting = false;
+canvas.addEventListener('lostpointercapture', (event) => {
+  releaseCapture(pointers.end(event.pointerId));
 });
 canvas.addEventListener(
   'wheel',
   (event) => {
     event.preventDefault();
+    if (!stageFailure.acceptSolverCommand()) return;
     needsDraw = true;
     camera.distance = Math.max(
       4,
@@ -272,34 +262,40 @@ canvas.addEventListener(
   },
   { passive: false },
 );
-window.addEventListener('keydown', (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.code === 'KeyP') toggleParticles();
-  if (/^[0-9]$/.test(event.key)) {
-    const index = event.key === '0' ? 9 : Number(event.key) - 1;
-    const next = materialScenes[index];
-    if (next) select(next.id);
-  }
-  if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
-    event.preventDefault();
-    paused = !paused;
-    pauseLabel();
-  }
-  if (event.code === 'KeyR') {
-    engine.reset();
-    needsDraw = true;
-    geometryDirty = true;
-    interaction = undefined;
-    pendingEdges.length = 0;
-  }
-});
+function resetMaterial(): void {
+  if (!stageFailure.acceptSolverCommand()) return;
+  engine.reset();
+  needsDraw = true;
+  geometryDirty = true;
+  releaseCapture(pointers.discard());
+}
+bindMaterialShortcuts(
+  window,
+  guardSimulationCommands(stageFailure, {
+    selectIndex(index) {
+      const next = materialScenes[index];
+      if (next) select(next.id);
+    },
+    reset: resetMaterial,
+    toggleParticles,
+    togglePause() {
+      paused = !paused;
+      pauseLabel();
+    },
+  }),
+);
 canvas.addEventListener('pointerleave', () => {
-  if (!dragging && scene.hover && interaction) {
-    interaction = { ...interaction, phase: 'end', delta: [0, 0, 0] };
-    enqueueEdge(interaction);
-  }
+  pointers.leave();
+});
+window.addEventListener('blur', () => {
+  releaseCapture(pointers.end());
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) releaseCapture(pointers.hide());
+  else pointers.show();
 });
 reduced.addEventListener('change', () => {
+  if (!stageFailure.acceptSolverCommand()) return;
   if (reduced.matches) {
     paused = true;
     pauseLabel();
@@ -333,14 +329,12 @@ void MaterialRenderer.create(canvas, failure)
           needsDraw = true;
         }
         try {
-          if (!paused) {
-            const inputs = pendingEdges.splice(0);
-            if (inputs.length) {
-              if (interaction && interaction !== inputs.at(-1))
-                inputs.push(interaction);
-              for (const input of inputs)
-                engine.step(dt / inputs.length, input);
-            } else engine.step(dt, interaction);
+          const gesture = pointers.frame(paused);
+          if (gesture.run) {
+            if (gesture.steps.length) {
+              for (const input of gesture.steps)
+                engine.step(dt / gesture.steps.length, input);
+            } else engine.step(dt);
           }
           if (!paused || needsDraw) {
             renderer.draw(
@@ -352,15 +346,12 @@ void MaterialRenderer.create(canvas, failure)
             needsDraw = false;
             geometryDirty = false;
           }
-          if (interaction)
-            interaction =
-              interaction.phase === 'end'
-                ? undefined
-                : { ...interaction, delta: [0, 0, 0], phase: 'move' };
           samples++;
           elapsed += actualDt;
           if (elapsed > 0.75) {
-            status.textContent = `${engine.frame.count.toLocaleString()} PARTICLES · ${paused ? 'PAUSED' : `${Math.round(samples / elapsed)} FPS`}`;
+            stageFailure.writeStatus(
+              `${engine.frame.count.toLocaleString()} PARTICLES · ${paused ? 'PAUSED' : `${Math.round(samples / elapsed)} FPS`}`,
+            );
             samples = 0;
             elapsed = 0;
           }

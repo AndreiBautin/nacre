@@ -40,6 +40,33 @@ The integrated ten-scene gate passed 146 tests in 12 files on November 25.
 Run it again after changes. Browser QA has checked local gel/clay/metal dragging,
 magnetic chains, foam interaction, smoke framing, pause/reset and particle
 inspection. Final silk interaction and live-origin acceptance remain pending.
+Playground gestures have one pointer owner. Primary drag shapes the material,
+right-drag orbits, and Shift selects the secondary action. Other mouse buttons
+and later pointers cannot steal or end that stroke. Blur, a hidden page, and
+lost pointer capture queue one zero-delta phase `end` and do not reset the
+solver. Repeating that cancellation does not queue another end. Paused and
+hidden frames do not step, so they add no simulated time. A start and end
+queued while paused are applied together on the next playing frame and finish
+on `end`, including silk, clay, and magnetic contacts. Hover materials still
+follow an uncaptured pointer when no gesture is owned. Native browser touch
+and appearance acceptance remain pending.
+Material keys are bound through `bindMaterialShortcuts`. A press of 1–0, R, P
+or Space runs once. Key repeat, modifier chords, `defaultPrevented` events,
+and editable fields do not reset, pause or switch materials. Space and Enter
+on a focused button stay with that button. The fullscreen control copies its
+label, title and pressed state from `fullscreenchange`, including Escape and
+other external exits. A missing or rejected fullscreen promise leaves that
+control unchanged and does not report success. These checks use injectable
+event targets. Native browser shortcut and fullscreen acceptance remain pending.
+Playground GPU failure is terminal and idempotent through `createPlaygroundFailure`
+and `guardSimulationCommands`, wired the same way as the page. A repeated
+failure does not release the gesture again, add another Reload, or replace the
+first message. A held contact is ended once. Material, reset, pause, and
+particle keys do nothing afterward. Later status writes, including a fullscreen
+unavailable report, leave `GPU DISCONNECTED` in place. The injected Reload
+callback still runs. The archive link is not one of the disabled controls.
+Healthy shortcuts still run before failure. Native GPU device-loss and browser
+acceptance of this disconnected stage remain pending.
 Sand/ice regression checks cover budget-aware dune volume, grain support and
 settling, fracture/end semantics and resting fragments. GPU tests distinguish
 crystalline transmission from the old chalk-like shading and silk satin from
@@ -49,8 +76,10 @@ Current evidence belongs in [VERIFICATION.md](VERIFICATION.md).
 
 ## Deliberately not tested
 
-CSS and individual DOM handlers are not mirrored in unit tests. Their useful
-acceptance criteria are the actual rendered layout and interaction in Chrome.
+CSS and the playground's inline pointer handlers are not mirrored in unit tests.
+Their useful acceptance criteria are the rendered layout and interaction in
+Chrome. Shortcut and fullscreen behavior is covered through the extracted
+binders.
 Native graphics tests do not prove browser pointer capture or physical monitor
 placement. Timing is measured locally rather than asserted against a universal
 CI threshold; software rendering and desktop contention differ substantially.

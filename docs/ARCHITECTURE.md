@@ -30,6 +30,12 @@ existing density volume when geometry has not changed.
 The experimental route does not touch IndexedDB, migrate saved
 projects, or change existing sculpture snapshots. The archive link opens the
 old editor and its saved projects.
+A GPU failure is terminal for that page load. `createPlaygroundFailure` releases
+a held gesture once, disables the material dock, reset, pause, and particle
+controls, and ignores later material, reset, pause, and particle shortcuts.
+The status stays `GPU DISCONNECTED`. Reload and the archive link stay usable.
+The page does not reset or rebuild the engine on its own. The ten material
+engines and the legacy editor are unchanged.
 
 Core rules hold versioned project schemas, anchored particle invariants, and
 history. Application commands connect those rules to platform GPU, file, and
