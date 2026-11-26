@@ -8,7 +8,7 @@ The heightfield stays on the square index grid. World x and z use a disc map so 
 
 `gx, gz` in [-1, 1] go to `(gx * sqrt(1 - gz² / 2), gz * sqrt(1 - gx² / 2)) * radius` with radius 1.6.
 
-The rest height sits just above y = -1.25, with a low lip at the rim. Spikes are a fixed spatial lattice (three angled sine products), gated so only the strongest peaks rise. A local magnet adds or removes height. Springs are stiff and heavily damped. Neighbor tension is small so peaks stay narrow instead of melting into one hill. Nothing in the shader scrolls or wobbles the body.
+The rest height sits just above y = -1.25, with a low lip at the rim. Spikes are a fixed spatial lattice (three angled sine products), normalized and raised to a power so tips remain smooth and pointed. Clamping that lattice created flat towers and was removed during browser review. A local magnet adds or removes height. Springs are stiff and heavily damped. Neighbor tension is small so peaks stay narrow instead of melting into one hill. Nothing in the shader scrolls or wobbles the body.
 
 This is still a single-valued sheet. Spikes cannot overhang, fork, or become droplets. Lateral lean is only a few hundredths of a unit, so the disc holds. Colors stay dark (about 0.02 to 0.16 linear). Face normals stay faceted on purpose: smooth normals would blunt the tips. A Blinn lobe on those faces supplies the wet glint. At 1024 vertices the tips are coarse pyramids, not hair-fine needles.
 

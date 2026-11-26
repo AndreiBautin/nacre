@@ -22,7 +22,7 @@ test('identical seeds stay identical and keep one buffer', () => {
   expect(a.frame.positions.length).toBe(a.frame.count * 3);
   expect(Array.from(a.frame.positions)).toEqual(Array.from(b.frame.positions));
   const raised = maxHeight(a);
-  expect(raised).toBeGreaterThan(-0.2);
+  expect(raised).toBeGreaterThan(-0.75); // A visible peak above the -1.25 pool.
   a.step(1 / 60);
   a.step(1 / 60);
   b.step(1 / 60);

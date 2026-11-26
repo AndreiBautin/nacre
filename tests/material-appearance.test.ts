@@ -118,7 +118,22 @@ test('ferrofluid settles into a shallow disc with separated spikes', () => {
       if (iz === 0 && ix === Math.floor(cols / 2)) edge = radius;
       if (iz === 0 && ix === 0) corner = radius;
       if (y < -0.98) low += 1;
-      if (y > -0.45) spikes += 1;
+      if (ix > 0 && iz > 0 && ix < cols - 1 && iz < cols - 1 && y > -0.9) {
+        const neighbors = [
+          -cols - 1,
+          -cols,
+          -cols + 1,
+          -1,
+          1,
+          cols - 1,
+          cols,
+          cols + 1,
+        ];
+        if (
+          neighbors.every((offset) => y > positions[(cell + offset) * 3 + 1]!)
+        )
+          spikes += 1;
+      }
     }
   }
   expect(edge).toBeGreaterThan(1.5);
@@ -126,8 +141,9 @@ test('ferrofluid settles into a shallow disc with separated spikes', () => {
   expect(corner).toBeLessThan(1.7);
   expect(Math.abs(corner - edge)).toBeLessThan(0.08);
   expect(low / surface).toBeGreaterThan(0.55);
-  expect(spikes).toBeGreaterThan(12);
-  expect(spikes).toBeLessThan(surface * 0.2);
+  // Count separate local maxima, rather than many vertices on one tall plateau.
+  expect(spikes).toBeGreaterThan(6);
+  expect(spikes).toBeLessThan(50);
 });
 
 test('the stage floor is the fixed y=-1.25 plane', async () => {

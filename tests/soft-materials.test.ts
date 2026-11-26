@@ -2,10 +2,31 @@ import { describe, expect, it } from 'vitest';
 import { createSlime } from '../src/core/materials/slime';
 import { createClay } from '../src/core/materials/clay';
 import { createLiquidMetal } from '../src/core/materials/liquid-metal';
+import { createSoftBody } from '../src/core/materials/soft-body';
 import type { MaterialInteraction } from '../src/core/materials/types';
 
 const options = { seed: 26, budget: 256 };
 const factories = [createSlime, createClay, createLiquidMetal];
+it('idle gel stirring acts on actual local particles and resets its simulation clock', () => {
+  const active = createSoftBody(options, false);
+  const quiet = createSoftBody(options, false, false);
+  for (let i = 0; i < 300; i++) {
+    active.step(1 / 60);
+    quiet.step(1 / 60);
+  }
+  const difference = active.frame.positions.reduce(
+    (sum, value, i) => sum + Math.abs(value - quiet.frame.positions[i]!),
+    0,
+  );
+  expect(difference).toBeGreaterThan(0.2);
+  active.reset();
+  const fresh = createSoftBody(options, false);
+  for (let i = 0; i < 80; i++) {
+    active.step(1 / 60);
+    fresh.step(1 / 60);
+  }
+  expect(active.frame.positions).toEqual(fresh.frame.positions);
+});
 const pull: MaterialInteraction = {
   point: [0, 0.6, 0],
   delta: [0.25, 0.2, 0],

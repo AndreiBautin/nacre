@@ -148,8 +148,8 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
     const c = Math.cos(frequency * (0.5 * x - 0.866 * z) + phaseD);
     const mixed =
       Math.max(0, a) + Math.max(0, b * 0.85) + Math.max(0, c * 0.85);
-    const gate = (mixed / 1.7 - 0.78) / 0.22;
-    return Math.pow(clamp(gate, 0, 1), 1.25);
+    // Smooth peaks preserve pointed tips; clipping the lattice made flat towers.
+    return Math.pow(mixed / 2.7, 3.2);
   }
 
   function liftAt(x: number, z: number): number {

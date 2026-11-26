@@ -17,6 +17,7 @@ import type {
 export function createSoftBody(
   options: MaterialOptions,
   plastic: boolean,
+  idleStir = true,
 ): MaterialEngine {
   const maximum = budget(options);
   const side = Math.max(
@@ -62,6 +63,7 @@ export function createSoftBody(
   const grabOffsets = new Float32Array(count * 3);
   const target = new Float32Array(3);
   let grabbed = false;
+  let simulatedTime = 0;
   for (let i = 0; i < count; i++) {
     colors.set(plastic ? [0.3, 0.23, 0.43] : [0.055, 0.4, 0.24], i * 3);
   }
@@ -112,6 +114,7 @@ export function createSoftBody(
     rest.set(lengths);
     grabWeights.fill(0);
     grabbed = false;
+    simulatedTime = 0;
   }
   function updateGrab(input: MaterialInteraction): void {
     if (input.phase === 'end') {
@@ -138,12 +141,25 @@ export function createSoftBody(
   }
   function substep(dt: number, input?: MaterialInteraction): void {
     previous.set(positions);
+    simulatedTime += dt;
+    const cycle = Math.floor(simulatedTime / 3.4);
+    const phase = simulatedTime % 3.4;
+    const pulse =
+      !plastic && idleStir && !grabbed && phase < 0.9
+        ? Math.sin((phase / 0.9) * Math.PI) ** 2
+        : 0;
+    // Feed a small patch of the real solver. No camera or procedural body motion.
+    const stirX = cycle % 2 === 0 ? -0.5 : 0.45;
     for (let i = 0; i < count; i++) {
       const k = i * 3;
       const x = positions[k]!;
       const y = positions[k + 1]!;
       const z = positions[k + 2]!;
       velocity[k + 1] = velocity[k + 1]! - (plastic ? 0.9 : 2.6) * dt;
+      if (pulse > 0) {
+        const local = Math.exp(-((x - stirX) ** 2 + (z - 0.2) ** 2) / 0.14);
+        velocity[k + 1] = velocity[k + 1]! + pulse * local * 9 * dt;
+      }
       for (let axis = 0; axis < 3; axis++) {
         velocity[k + axis] =
           velocity[k + axis]! * Math.exp(-(plastic ? 9 : 3) * dt);

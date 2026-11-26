@@ -6,6 +6,12 @@ local distance constraints distribute those forces. Elastic gel keeps its rest
 lengths. Clay yields its rest lengths once strain crosses the threshold, so an
 edit changes the physical rest state. There is no camera or shader motion.
 
+Gel receives a small periodic upward force in alternating local patches to keep
+it subtly alive after settling. The force enters velocity before bond solving;
+it never transforms the whole body. Its clock advances only through supplied
+`dt`, stops with Pause, and resets with the material. Clay receives no idle force.
+The pure solver's optional `idleStir` parameter allows an unforced comparison.
+
 `liquid-metal.ts` uses unbonded particles, a rebuilt spatial grid, local repulsion,
 cohesion and viscosity. The three starting drops fall, gather and can be pulled
 apart. It has no rest shape. The frame supplies silver color and low roughness;
