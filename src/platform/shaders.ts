@@ -319,7 +319,31 @@ fn shade(uv:vec2f)->vec3f {
       let dielectric=base*diffuse+reflectedLight*(.04+fresnel*.5)*gloss;
       let metallic=reflectedLight*mix(base,vec3f(1),pow(1.0-nv,5.0));
       col=mix(dielectric,metallic,u.optics.x);
-      if(u.optics.y>.01){
+      // Crystalline ice: high transmission, low roughness, dielectric. Slime stays
+      // on the branch below (roughness 0.12). March stays capped at 44 steps.
+      let crystal=u.optics.y>0.5 && u.optics.x<0.2 && u.surface.w<0.09;
+      if(crystal){
+        let eta=1.0/1.31;
+        var insideDir=refract(rd,n,eta);
+        if(length(insideDir)<.01){insideDir=reflect(rd,n);}
+        var thickness=.02;
+        var left=false;
+        for(var k=0;k<44;k++){
+          if(density(p+insideDir*thickness)<iso){left=true;break;}
+          thickness+=.035;
+        }
+        let exitPoint=p+insideDir*thickness;
+        var outDir=refract(insideDir,-normalAt(exitPoint),1.31);
+        if(length(outDir)<.01){outDir=reflect(insideDir,-normalAt(exitPoint));}
+        let absorb=exp(-vec3f(.62,.28,.08)*thickness);
+        var behind=backgroundAt(exitPoint+outDir*.04,outDir,-1.25);
+        if(!left){behind=vec3f(.03,.07,.11);}
+        let scatter=vec3f(.42,.62,.78)*(1.0-exp(-thickness*1.35))*.42;
+        let sharp=pow(max(0.0,dot(n,normalize(normalize(vec3f(-.55,.92,.32))-rd))),mix(160.0,48.0,u.surface.w));
+        let rim=pow(1.0-nv,4.0);
+        col=mix(behind*absorb+scatter,reflectedLight,fresnel*.85+.04);
+        col+=vec3f(.75,.88,1.0)*sharp*.55+vec3f(.55,.75,.95)*rim*.22;
+      } else if(u.optics.y>.01){
         let inside=refract(rd,n,1.0/1.36);
         var thickness=.035;
         for(var k=0;k<44;k++){if(density(p+inside*thickness)<iso){break;}thickness+=.035;}

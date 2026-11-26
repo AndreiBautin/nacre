@@ -66,7 +66,18 @@ struct Fragment { @location(0) color:vec4f, @builtin(frag_depth) depth:f32 }
     let core=v.color.xyz*(.38+.42*fall);
     color=mix(vec3f(.07,.065,.12),core,.82)+vec3f(.025,.02,.055)*fall;
   }
-  if(u.settings.x>3.5){color=v.color.xyz*(.65+.65*z)+vec3f(.03,.07,.09);alpha=1.0;}
+  if(u.settings.x>3.5){
+    let rim=pow(1.0-z,1.7);
+    let lambert=.42+.58*z;
+    if(u.up.w>0.5){
+      let spec=pow(max(0.0,dot(n,normalize(vec3f(-.45,1.0,.3)))),22.0);
+      color=v.color.xyz*(.5+.75*z)+vec3f(.42,.48,.58)*spec;
+    } else {
+      let spec=pow(max(0.0,dot(n,normalize(vec3f(-.4,.95,.25)))),42.0)*(1.0-u.right.w);
+      color=v.color.xyz*lambert*(1.0-rim*.62)+vec3f(.95,.9,.78)*spec*.7;
+    }
+    alpha=1.0;
+  }
   let depth=clamp(.999-.05/max(.055,dot(p-u.eye.xyz,u.forward.xyz)),0.0,1.0);
   return Fragment(vec4f(tone(color),alpha),depth);
 }
@@ -81,7 +92,8 @@ struct Fragment { @location(0) color:vec4f, @builtin(frag_depth) depth:f32 }
   let view=normalize(u.eye.xyz-v.world);
   var c=lighting(v.world,n,v.color.xyz);
   let transmit=u.eye.w;
-  if(transmit>0.04 && u.up.w<0.35){
+  // Only strongly transmissive meshes take the glassy path. Silk (0.06) stays satin.
+  if(transmit>0.45 && u.up.w<0.35){
     let eta=1.0/1.31;
     var refr=refract(-view,n,eta);
     if(dot(refr,refr)<.0001){refr=reflect(-view,n);}
@@ -95,7 +107,8 @@ struct Fragment { @location(0) color:vec4f, @builtin(frag_depth) depth:f32 }
     let light=normalize(vec3f(-.35,1.0,.25));
     let halfV=normalize(light+view);
     let satin=pow(max(0.0,dot(n,halfV)),28.0)*(1.0-u.right.w*.4);
-    c+=vec3f(.18,.16,.14)*satin;
+    let facing=abs(dot(n,view));
+    c=c*(.62+.38*facing)+vec3f(.22,.2,.17)*satin;
   }
   if(u.up.w>0.5){
     let light=normalize(vec3f(-.45,1.0,.35));

@@ -5,6 +5,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { MaterialRenderer } from '../src/platform/material-renderer';
 import { createSlime } from '../src/core/materials/slime';
 import { createClay } from '../src/core/materials/clay';
+import { createIce } from '../src/core/materials/ice';
+import { createSand } from '../src/core/materials/sand';
+import { createSilk } from '../src/core/materials/silk';
 import { materialScenes } from '../src/application/materials';
 import type { MaterialFrame } from '../src/core/materials/types';
 
@@ -156,5 +159,125 @@ test('rough clay suppresses the wet white studio reflections on the same geometr
   };
   expect(highlights(glossy)).toBeGreaterThan(highlights(rough) + 40);
   expect(engine.frame.roughness).toBe(0.65);
+  expect(errors).toEqual([]);
+}, 30000);
+
+function channelMeans(pixels: Uint8Array): {
+  r: number;
+  g: number;
+  b: number;
+  n: number;
+} {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const lum = pixels[i]! + pixels[i + 1]! + pixels[i + 2]!;
+    if (lum < 28) continue;
+    r += pixels[i]!;
+    g += pixels[i + 1]!;
+    b += pixels[i + 2]!;
+    n++;
+  }
+  return {
+    r: r / Math.max(1, n),
+    g: g / Math.max(1, n),
+    b: b / Math.max(1, n),
+    n,
+  };
+}
+
+test('crystalline ice transmits the stage and stays cooler than an opaque chalk shade', async () => {
+  const engine = createIce({ seed: 26, budget: 1024 });
+  expect(engine.frame.transmission).toBe(0.85);
+  expect(engine.frame.roughness).toBe(0.06);
+  expect(engine.frame.style).toBe('volume');
+  const ice = await capture(engine.frame, 'ice-crystal');
+  const chalk = await capture(
+    { ...engine.frame, transmission: 0, roughness: 0.65 },
+    'ice-chalk-comparison',
+  );
+  const blank = await capture(
+    {
+      positions: new Float32Array([100, 100, 100]),
+      colors: engine.frame.colors.slice(0, 3),
+      radii: new Float32Array([0.01]),
+      count: 1,
+      style: 'volume',
+      roughness: 0.06,
+      metalness: 0,
+      transmission: 0.85,
+      opacity: 0.6,
+    },
+    'ice-blank',
+  );
+  let body = 0;
+  let closerToStage = 0;
+  let iceCool = 0;
+  let chalkCool = 0;
+  for (let i = 0; i < ice.length; i += 4) {
+    const iceDelta =
+      Math.abs(ice[i]! - blank[i]!) +
+      Math.abs(ice[i + 1]! - blank[i + 1]!) +
+      Math.abs(ice[i + 2]! - blank[i + 2]!);
+    const chalkDelta =
+      Math.abs(chalk[i]! - blank[i]!) +
+      Math.abs(chalk[i + 1]! - blank[i + 1]!) +
+      Math.abs(chalk[i + 2]! - blank[i + 2]!);
+    if (chalkDelta < 15 && iceDelta < 15) continue;
+    body++;
+    if (iceDelta + 12 < chalkDelta) closerToStage++;
+    iceCool += ice[i + 2]! - ice[i]!;
+    chalkCool += chalk[i + 2]! - chalk[i]!;
+  }
+  expect(body).toBeGreaterThan(300);
+  expect(closerToStage).toBeGreaterThan(body * 0.08);
+  expect(iceCool / body).toBeGreaterThan(chalkCool / body + 4);
+  const slime = createSlime({ seed: 26, budget: 1024 });
+  for (let i = 0; i < 20; i++) slime.step(1 / 60);
+  const slimePixels = await capture(slime.frame, 'slime-still-green');
+  const mean = channelMeans(slimePixels);
+  expect(mean.g).toBeGreaterThan(mean.r + 4);
+  expect(slime.frame.roughness).toBeGreaterThan(0.09);
+  expect(errors).toEqual([]);
+}, 30000);
+
+test('sand grains keep dark crevices and silk cloth is not a glass slab', async () => {
+  const sand = createSand({ seed: 26, budget: 1024 });
+  const grains = await capture(sand.frame, 'sand-grains');
+  let dark = 0;
+  let bright = 0;
+  let lit = 0;
+  for (let i = 0; i < grains.length; i += 4) {
+    const lum = (grains[i]! + grains[i + 1]! + grains[i + 2]!) / 3;
+    if (lum < 18) continue;
+    lit++;
+    if (lum < 72) dark++;
+    if (lum > 150) bright++;
+  }
+  expect(lit).toBeGreaterThan(300);
+  expect(dark).toBeGreaterThan(80);
+  expect(bright).toBeGreaterThan(20);
+  const silk = createSilk({ seed: 26, budget: 1024 });
+  for (let i = 0; i < 40; i++) silk.step(1 / 60);
+  expect(silk.frame.style).toBe('surface');
+  expect(silk.frame.indices?.length ?? 0).toBeGreaterThan(6);
+  const cloth = await capture(silk.frame, 'silk-drape');
+  const glass = await capture(
+    { ...silk.frame, transmission: 0.85, roughness: 0.06 },
+    'silk-glass-comparison',
+  );
+  let differ = 0;
+  for (let i = 0; i < cloth.length; i += 4) {
+    if (
+      Math.abs(cloth[i]! - glass[i]!) +
+        Math.abs(cloth[i + 1]! - glass[i + 1]!) +
+        Math.abs(cloth[i + 2]! - glass[i + 2]!) >
+      20
+    )
+      differ++;
+  }
+  expect(differ).toBeGreaterThan(200);
   expect(errors).toEqual([]);
 }, 30000);
