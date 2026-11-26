@@ -1,24 +1,41 @@
-# Explaining the studio
+# A one-minute walkthrough
 
-The core idea: liquid shape is particle state, not a fixed mesh. A density
-field makes separate pieces merge visually and physically when they meet.
-Frozen positions are an explicit solver invariant. The exact production
-shaders execute in native GPU tests; browser integration is checked separately.
+Open NACRE, stretch the gel, switch to clay and leave a dent, then gather the
+magnetic grains into chains. Pause and toggle particles to show the state that
+actually drives the rendered surface. Reset makes the demo repeatable.
 
-An edit/save trace naming actual files is in ARCHITECTURE.md. Important
-trade-offs are artistic neighbor forces instead of scientific CFD, finite
-volume resolution instead of arbitrary geometric detail, and local saves plus
-backups instead of accounts/cloud sync.
+The design decision is a shared frame contract with separate material engines.
+`src/core/materials/` receives explicit time, seeded randomness and pointer input;
+`src/application/materials.ts` registers scenes; `src/ui/playground.ts` maps
+browser gestures into that contract. `src/platform/material-renderer.ts` chooses
+the rendering path. [ARCHITECTURE.md](ARCHITECTURE.md) traces this end to end.
 
-Trust boundary: imported local files. Validate before replacement, bound GPU
-allocation, and retain current artwork after failure. A public app does not
-make browser-local projects public.
+Gel uses elastic bonds, clay yields those bonds, and metal uses unbonded local
+pressure/cohesion/viscosity. Grains form local magnetic chains. Silk is a pinned
+position-based cloth with per-triangle aerodynamic forces. Ferrofluid is a
+spring-driven heightfield. Smoke advects and recycles puffs through vortices;
+foam resolves and pops individual bubbles. These are different state updates,
+not a color selector around one moving mesh.
 
-The renderer manages particle buffers, a filtered density texture, and a
-ray-marched surface directly through WebGPU. Captures use an owned texture and
-readback buffer so canvas swapchain expiry cannot erase the output.
+Sand pours and rakes separate grains into a budget-scaled dune. Ice breaks
+stored bonds into moving fragments and uses a crystalline transmission path.
+Sleeping thresholds stop settled sand/ice from creeping continuously; that is a
+real-time approximation, not a claim of scientific granular or fracture accuracy.
 
-Do not describe the studio as physically exact CFD, offline path tracing,
-universal browser support, cloud-synced storage, or a finished public deployment
-until the matching current evidence exists. Current limits and incomplete
-acceptance checks are recorded in VERIFICATION.md.
+Connected volumes become a density field and are ray marched. Discrete grains,
+bubbles and vapor use impostors, while cloth and ferrofluid use indexed meshes.
+Smooth normals, an analytic studio environment and material optics share a cool,
+quiet stage. There is no automatic camera orbit or whole-body shader deformation.
+
+The important trade-offs are explicit: artistic local rules instead of scientific
+CFD, bounded particle budgets instead of unlimited detail, no cloth self-collision,
+a single-valued ferrofluid sheet, approximate mesh transmission, and puff-based
+smoke rather than a high-resolution fluid grid. Browser compatibility depends on
+WebGPU. Describe measured desktop performance as measured desktop performance.
+
+The archive remains available for saved sculptures and compatible backups.
+The playground itself has no backend or persistent personal data. Known import
+boundaries are validated before replacing artwork, and source/GPU limits are
+checked by the release gate. Tests execute actual production shaders; a separate
+browser pass checks gestures and the deployed origin. See [verification](VERIFICATION.md)
+for what has and has not been observed.

@@ -1,8 +1,10 @@
 # Security and data handling
 
-This static studio has browser-local projects and no server API, runtime keys,
-accounts, or central artwork collection. Imported project files and GPU memory
-allocations are the main trust boundaries.
+This static app has no server API, runtime keys, accounts or central artwork
+collection. The material playground has no persistence or user-content input.
+The archive keeps browser-local projects. Imported archive files and GPU memory
+allocations are the main trust boundaries. There is no server health endpoint,
+database migration or authentication layer to configure.
 
 Imports are read as unknown and capped at 2 MB. Validation bounds particle
 counts, finite coordinates/velocities, freeze flags, particle sizing, camera,
@@ -18,6 +20,17 @@ rejected by lint. No artwork is sent to analytics or third-party APIs.
 VITE_ settings are public. Sites source credentials are session-only. The
 lockfile pins development dependencies and CI audits at high severity. There
 are no production npm dependencies. The revised UI uses system fonts.
+
+The gate also scans reachable source history, the Git index and working tree for
+known credential/private-key patterns, reporting paths without their values.
+CI fetches complete reachable history. This bounded pattern scan cannot detect
+every kind of sensitive data. Dependency auditing is configured in CI; this
+integration does not claim a fresh remote audit result.
+Material engines have individual caps; the renderer rejects invalid frame sizes
+and indices before GPU upload. The playground defaults to at most 2048 points,
+and malformed public settings degrade to documented defaults with closed warning
+events. GPU failures stop the loop and offer Reload; driver diagnostic text can
+be shown in the error panel.
 
 Limits: browser data can be cleared/denied, drivers may fail, and a public
 static app is not confidential multi-user storage. Export backups for portable

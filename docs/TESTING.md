@@ -1,81 +1,55 @@
 # Testing
 
-Run npm run verify: typecheck, lint, format:check, test, build.
-Use npm run test:watch while developing and test:coverage for inspection.
-CI and .githooks/pre-push execute the same gate. The documented emergency
-escape is git push --no-verify; it does not authorize deploying unchecked code.
+`npm run verify` runs typecheck, lint, format:check, test and build. The same
+gate runs before a push and inside the deployment archive preparation. CI uses
+`npm ci`, audits dependencies, scans source history, and runs the gate with
+software Vulkan. Local tests use Dawn's native WebGPU binding; absence of an
+adapter is a failure, not a skipped graphics test.
 
-Prioritize silent failures: unbounded allocations, malformed imports, frozen
-anchor drift, save round trips, and history correctness. Browser QA must
-exercise actual GPU rendering and interaction on the user's machine.
+## What the checks protect
 
-The current suite has 77 checks across config, project/storage, gesture, and
-GPU test files. The GPU suite uses the production WGSL and render adapter via
-Dawn's Node bindings. It fails if no GPU adapter exists; CI installs software
-Vulkan rather than silently skipping graphics tests. Render artifacts are
-written under ignored artifacts/. Vite excludes this directory from its
-watcher to avoid Windows EBUSY crashes when image viewers lock QA output.
+- Core tests exercise real material positions: deterministic seeds and reset,
+  invalid numeric input, bounded allocations/stepping, persistent fast grabs,
+  clay yield, magnetic alignment, bubble popping, smoke advection, cloth pins
+  and gusts. They do not infer physics from a changing shader image.
+- Native GPU tests execute the production renderer and WGSL. Every registered
+  material must differ visibly from its empty stage, with no validation errors.
+  Additional checks cover matte clay, mesh transmission, distinct draw paths,
+  particle inspection without state changes, and exact cached paused rendering.
+- The archive suite retains import/storage round trips, bounded unknown input,
+  undo history, frozen anchors, split/merge behavior, captures, and legacy
+  material compatibility.
+- Eleven deliberate lint violations prove that architecture boundaries, ambient
+  services, raw logging, storage and configuration restrictions actually fail.
+- `scripts/check-secrets.mjs` scans reachable commits, the index and working
+  tree for known credential/private-key patterns. It prints paths only. A local
+  isolated Git fixture proved rejection of working, staged and deleted-history
+  fake credentials without printing their values. This is pattern detection,
+  not proof that arbitrary sensitive prose or every possible credential is absent.
 
-`node scripts/benchmark-gpu.mjs` measures native offscreen rendering separately
-from browser FPS. `node scripts/preview-sculptures.mjs` renders sculpture
-concepts for design review; it does not select the final release lineup.
+Artifacts go to ignored `artifacts/`. Run `node scripts/preview-materials.mjs`
+to regenerate the checked-in material thumbnails and social preview from actual
+simulation/rendering. `node scripts/benchmark-materials.mjs` records CPU solver
+timings, runtime and CPU separately from browser FPS. It does not rebuild `dist`.
 
-Chrome acceptance evidence and remaining checks are in VERIFICATION.md. No
-native test result is used as a claim that a live-origin workflow passed.
+The integrated ten-scene gate passed 146 tests in 12 files on November 25.
+Run it again after changes. Browser QA has checked local gel/clay/metal dragging,
+magnetic chains, foam interaction, smoke framing, pause/reset and particle
+inspection. Final silk interaction and live-origin acceptance remain pending.
+Sand/ice regression checks cover budget-aware dune volume, grain support and
+settling, fracture/end semantics and resting fragments. GPU tests distinguish
+crystalline transmission from the old chalk-like shading and silk satin from
+the glass branch. The current URL-confidence restriction blocks further native
+browser review; no alternate driver is used to work around it.
+Current evidence belongs in [VERIFICATION.md](VERIFICATION.md).
 
 ## Deliberately not tested
 
-Do not unit-test CSS styling or mirror every handler. Judge the rendered
-materials, surface quality, and usability through real browser inspection.
-Hardware performance is measured locally, not asserted as a universal CI
-number. Scientific CFD accuracy is outside this artistic simulator's scope.
-
-Animated-material tests compare actual GPU images at different times, require
-visible pixel changes, and verify identical particle readback and camera state.
-Repeated time produces the same still; classic Pearl remains static across time.
-All seven material names round trip through project validation and backups.
-
-Slime tests step the actual production solver: positions must deform but remain
-bounded, a frozen anchor must stay exact, Pause must hold all particles, and a
-pulled edit must remain in its new region rather than snap back. GPU-rendered
-before/after frames are written to artifacts/. Browser interaction was not
-rechecked for this change to avoid reactivating screen capture on the desktop.
-
-With idle stirring disabled, Slime compares trajectories at unrelated presentation times: geometry must
-be identical. A supplied impulse must lose total kinetic plus elastic energy,
-so a recurring clock-driven wave cannot regress unnoticed.
-
-The enabled idle-motion regression advances past initial settling, then requires
-both bounded particle movement and visible pixel changes over another two
-seconds with an unchanged camera. This catches the former settles-then-static
-behavior while limiting exaggerated displacement.
-
-# Material playground work in progress
-
-`tests/soft-materials.test.ts` checks deterministic initialization/reset,
-interaction-driven particle changes, bounded stepping and invalid numeric input.
-`tests/material-renderer.test.ts` runs the production shader paths on native
-WebGPU and captures ignored PNGs under `artifacts/materials/`. It exercises
-connected volumes, opaque grains, translucent bubble/vapor rendering and indexed
-triangles, and rejects GPU validation errors. This checks real rendered pixels;
-it does not prove the interactive browser composition or its performance.
-
-Browser pointer capture, fullscreen entry, responsive overlay layout and physical
-monitor layout have not yet been verified for the experimental route. These
-need a browser QA pass once the remaining material engines are integrated.
-No DOM text snapshots are added: they would mirror markup without checking the
-visual or physical behavior the project is intended to demonstrate.
-
-The first browser pass confirmed the local stage loads fullscreen and renders
-gel at approximately 60 FPS on the desktop. It exposed fast drags leaving the
-brush, which is now covered by persistent-grab regression tests for gel, clay and
-metal; gel's actual deformation was subsequently observed in Chrome. Clay,
-metal, new worker scenes, reset/pause controls and responsive layout still need
-their final browser QA. `node scripts/benchmark-materials.mjs` measures CPU solver
-cost separately from rendering and records the current environment; timing is
-not asserted in CI because desktop/GPU contention would make it unreliable.
-
-All seven integrated scenes are now rendered through the production pipelines in
-native tests and compared with their empty stage; a bright background alone is
-not enough to pass. Particle inspection must change rendered pixels, preserve
-simulation positions and restore the cached paused volume byte-for-byte.
+CSS and individual DOM handlers are not mirrored in unit tests. Their useful
+acceptance criteria are the actual rendered layout and interaction in Chrome.
+Native graphics tests do not prove browser pointer capture or physical monitor
+placement. Timing is measured locally rather than asserted against a universal
+CI threshold; software rendering and desktop contention differ substantially.
+No mobile performance or cross-browser support claim is made without testing.
+Scientific CFD accuracy, polymer fracture and cloth self-collision are outside
+this artistic demo's scope.

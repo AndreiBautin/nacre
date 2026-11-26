@@ -2,8 +2,8 @@
 
 ## Material playground integration
 
-The ten-material redesign is being integrated behind `?playground=1`; the
-existing sculpture editor remains the default until all scenes are reviewed.
+The ten-material playground is the default. `?studio=legacy` opens the preserved
+sculpture editor; existing `?playground=1` scene links remain compatible.
 `src/main.ts` selects `src/ui/playground.ts`, whose fullscreen stage selects an
 engine from `src/application/materials.ts`. A pointer down establishes a picking
 plane from actual particles. Start/end edges are queued across animation frames,
@@ -19,8 +19,9 @@ billboards in `material-shaders.ts`; cloth/fragment geometry uses actual indexed
 triangles. The camera moves only on right-drag or scroll. Hidden tabs stop GPU
 work; reduced-motion starts paused and can be overridden by an explicit Play.
 
-Seven scenes are now in the registry: slime, clay, liquid metal, ferrofluid,
-magnetic particles, smoke and foam. Sand, silk and ice remain in the worker queue.
+Ten scenes are registered: slime, clay, liquid metal, ferrofluid, magnetic
+particles, smoke, foam, silk, sand and ice. Sand uses real grain contacts; ice
+stores fracture bonds and moving fragments. Both settle with bounded sleeping.
 Ferrofluid uses an indexed physical heightfield and floor skirt; it is a bounded
 magnetic-pool approximation, separate from the editable free-liquid solver.
 The particle toggle draws the same frame positions without changing simulation
@@ -46,9 +47,9 @@ deterministic preset volumes, and simulation parameters/reference integration.
 It has no browser or rendering dependencies. The UI composes services and
 passes clock/ID/storage into Studio. Lint enforces the dependency boundaries.
 
-## One edit, end to end
+## One archived sculpture edit, end to end
 
-`index.html` loads `src/main.ts`, which mounts `src/ui/app.ts`. Pointer down
+At `?studio=legacy`, `index.html` loads `src/main.ts`, which mounts `src/ui/app.ts`. Pointer down
 on the sculpture reads GPU positions through `FluidGPU.readParticles` in
 `src/platform/gpu.ts`. `src/core/camera.ts` maps the pointer to a camera ray,
 finds a particle under it, and establishes a camera-facing drag plane.

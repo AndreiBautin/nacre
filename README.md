@@ -1,55 +1,30 @@
 # NACRE
 
-Liquid sculpture studio.
+Interactive materials in a fullscreen WebGPU playground. Grab gel, shape clay,
+gather magnetic grains, disturb smoke, pop foam, lift silk, pour sand and fracture ice.
 
-A cinematic liquid sculpture studio. Pull reflective liquid into new forms,
-split and merge droplets, pin selected regions, and capture a clean 4K image.
+Run `start-app.bat`, then open http://127.0.0.1:4386/.
+Requires Node 24 and a current desktop browser with WebGPU. For development,
+`npm ci` then `npm run dev` uses the same pinned port. `npm run verify` is the gate.
 
-Live: https://liquid-sculpture-studio.andreibautin94.chatgpt.site
-Public access is verified in a fresh Incognito session; no account is needed.
+Each material has its own simulation rules. They share packed particle/mesh
+buffers and a renderer, so changing material changes the behavior as well as
+the shading. The camera moves only when you orbit or zoom.
 
-Requires Node 24 and a desktop browser with WebGPU. Run `start-app.bat`, or
-`npm ci` then `npm run dev`.
-The local app uses http://127.0.0.1:4386. `npm run verify` gates changes.
+Drag to interact, Shift for the scene's alternate action, right-drag to orbit,
+and scroll to zoom. The controls reset, pause, inspect particles and enter
+fullscreen. Number keys select materials, P toggles particles, Space pauses,
+and R resets. Reduced motion starts paused; hidden tabs stop simulation and GPU work.
 
-The shape is particle state, not a fixed mesh: a GPU density field turns pieces
-back into one surface when they meet. Four materials and seven editable starting
-sculptures share the solver. Pause, undo, and selectively freeze to compose a moment.
+All ten material scenes are integrated locally. These changes have not been
+published by this run. The existing public release is at:
+https://liquid-sculpture-studio.andreibautin94.chatgpt.site.
 
-The neutral gray gallery fills the viewport, with broad white softboxes and a
-matte pedestal; controls float above it. Use F for browser fullscreen and H to
-hide or restore controls. Starting sculptures are Sentinel, Bonsai, Serpent,
-Phoenix, Oracle, and Impossible Knot.
-
-Projects stay in this browser's IndexedDB. Export a `.nacre` backup to keep a
-portable copy; clearing browser storage removes local projects. Local preview
-and deployed origins have separate storage. Existing `.molt` backups still import.
-
-The static TypeScript/Vite app has no runtime dependencies or paid APIs.
-`npm run verify` includes production WGSL compilation/execution through Dawn,
-core and IndexedDB tests, lint, formatting, and the production build. Tests need
-a GPU adapter (or software Vulkan on Linux). Native GPU tests do not replace
-browser interaction checks.
+The Sculpture Archive control (`?studio=legacy`) preserves the existing IndexedDB and `.molt`, `.construct`
+and `.nacre` backups. The new playground does not write project storage.
+It is a static TypeScript/Vite app with no runtime dependencies, accounts,
+telemetry, backend, or paid APIs. The simulations are artistic approximations.
 
 See [architecture](docs/ARCHITECTURE.md), [testing](docs/TESTING.md),
-[deployment](docs/DEPLOYMENT.md), and [current acceptance evidence](docs/VERIFICATION.md).
-
-Fresh workspaces open with a Slime ribbon. NACRE retains the existing local database and accepts legacy .construct and .molt backups; new downloads use .nacre.
-
-Mercury ripples with moving silver reflections; Aurora flows in teal and violet.
-Both animate while the fluid is paused. The camera and particle state stay still.
-Reduced motion holds the finish still. Chrome, Gold, Glass and Pearl remain available.
-
-Slime is the default: translucent, viscous particles sag and settle under their own
-weight. Pause holds the shape; frozen regions stay pinned. Pulling updates
-the elastic resting shape, so edits do not snap back. The camera stays put.
-Gentle local stirring keeps small regions slowly moving after settling;
-the whole sculpture does not pulse or rotate. Reduced motion disables automatic playback.
-
-# Material playground preview
-
-The ten-material redesign is in progress. Start the app with the existing
-`start-app.bat`, then visit `http://127.0.0.1:4386/?playground=1` for the experimental
-fullscreen stage. Seven material engines are integrated locally so far; sand,
-silk and ice are queued in an isolated worker checkout. The regular URL
-still opens the saved sculpture editor. This preview has not been deployed.
+[deployment](docs/DEPLOYMENT.md), [verification](docs/VERIFICATION.md),
+and the [interview walkthrough](docs/INTERVIEW_GUIDE.md).
