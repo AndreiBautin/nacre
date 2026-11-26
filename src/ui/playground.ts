@@ -12,7 +12,7 @@ if (!root) throw new Error('Missing application mount.');
 root.innerHTML = `<main class="playground" aria-label="NACRE material playground">
   <canvas id="material-stage" aria-label="Interactive material. Drag to shape it. Right-drag to orbit. Scroll to zoom."></canvas>
   <header class="playground-header"><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
-  <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
+  <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
   <nav class="material-dock" aria-label="Materials">${materialScenes.map((scene) => `<button data-material="${scene.id}" aria-label="${scene.name}" title="${scene.name}" aria-pressed="false" style="--swatch:${scene.color}"><i aria-hidden="true"></i></button>`).join('')}</nav>
   <div class="playground-status" id="material-status" role="status">CONNECTING TO GPU</div>
@@ -33,6 +33,9 @@ const log = createLogger('warn');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reduced.matches;
 let healthy = true;
+let particleMode = false;
+let needsDraw = true;
+let geometryDirty = true;
 let scene = materialScenes[0]!;
 let engine = scene.create({ seed: 26, budget: 2048 });
 const camera: Camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
@@ -60,6 +63,7 @@ function failure(message: string): void {
   log('error', 'gpu_failure');
 }
 function pauseLabel(): void {
+  needsDraw = true;
   pause.textContent = paused ? '▷' : 'Ⅱ';
   pause.setAttribute(
     'aria-label',
@@ -71,6 +75,8 @@ function select(id: string): void {
   const next = materialScenes.find((item) => item.id === id);
   if (!next) return;
   scene = next;
+  needsDraw = true;
+  geometryDirty = true;
   engine = scene.create({ seed: 26, budget: 2048 });
   interaction = undefined;
   pendingEdges.length = 0;
@@ -100,6 +106,8 @@ for (const button of root.querySelectorAll<HTMLButtonElement>(
   );
 element('material-reset').addEventListener('click', () => {
   engine.reset();
+  needsDraw = true;
+  geometryDirty = true;
   interaction = undefined;
   pendingEdges.length = 0;
 });
@@ -107,6 +115,18 @@ pause.addEventListener('click', () => {
   paused = !paused;
   pauseLabel();
 });
+function toggleParticles(): void {
+  particleMode = !particleMode;
+  needsDraw = true;
+  const button = element<HTMLButtonElement>('material-particles');
+  button.setAttribute('aria-pressed', String(particleMode));
+  button.setAttribute(
+    'aria-label',
+    particleMode ? 'Show material surface' : 'Show simulation particles',
+  );
+  button.title = particleMode ? 'Show surface (P)' : 'Show particles (P)';
+}
+element('material-particles').addEventListener('click', toggleParticles);
 element('material-fullscreen').addEventListener('click', () => {
   void (
     document.fullscreenElement
@@ -181,6 +201,7 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 canvas.addEventListener('pointermove', (event) => {
   if (orbiting) {
+    needsDraw = true;
     camera.yaw -= (event.clientX - lastX) * 0.006;
     camera.pitch = Math.max(
       -0.65,
@@ -228,6 +249,7 @@ canvas.addEventListener(
   'wheel',
   (event) => {
     event.preventDefault();
+    needsDraw = true;
     camera.distance = Math.max(
       4,
       Math.min(10, camera.distance + event.deltaY * 0.004),
@@ -237,6 +259,7 @@ canvas.addEventListener(
 );
 window.addEventListener('keydown', (event) => {
   if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.code === 'KeyP') toggleParticles();
   if (/^[0-9]$/.test(event.key)) {
     const index = event.key === '0' ? 9 : Number(event.key) - 1;
     const next = materialScenes[index];
@@ -249,6 +272,8 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.code === 'KeyR') {
     engine.reset();
+    needsDraw = true;
+    geometryDirty = true;
     interaction = undefined;
     pendingEdges.length = 0;
   }
@@ -284,8 +309,14 @@ void MaterialRenderer.create(canvas, failure)
         );
         const width = Math.max(1, Math.round(rect.width * scale));
         const height = Math.max(1, Math.round(rect.height * scale));
-        if (canvas.width !== width) canvas.width = width;
-        if (canvas.height !== height) canvas.height = height;
+        if (canvas.width !== width) {
+          canvas.width = width;
+          needsDraw = true;
+        }
+        if (canvas.height !== height) {
+          canvas.height = height;
+          needsDraw = true;
+        }
         try {
           if (!paused) {
             const inputs = pendingEdges.splice(0);
@@ -296,7 +327,16 @@ void MaterialRenderer.create(canvas, failure)
                 engine.step(dt / inputs.length, input);
             } else engine.step(dt, interaction);
           }
-          renderer.draw(engine.frame, camera);
+          if (!paused || needsDraw) {
+            renderer.draw(
+              engine.frame,
+              camera,
+              particleMode,
+              !paused || geometryDirty,
+            );
+            needsDraw = false;
+            geometryDirty = false;
+          }
           if (interaction)
             interaction =
               interaction.phase === 'end'
@@ -305,7 +345,7 @@ void MaterialRenderer.create(canvas, failure)
           samples++;
           elapsed += actualDt;
           if (elapsed > 0.75) {
-            status.textContent = `${engine.frame.count.toLocaleString()} PARTICLES · ${Math.round(samples / elapsed)} FPS${paused ? ' · PAUSED' : ''}`;
+            status.textContent = `${engine.frame.count.toLocaleString()} PARTICLES · ${paused ? 'PAUSED' : `${Math.round(samples / elapsed)} FPS`}`;
             samples = 0;
             elapsed = 0;
           }

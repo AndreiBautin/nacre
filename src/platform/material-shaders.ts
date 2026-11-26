@@ -52,10 +52,11 @@ struct Fragment { @location(0) color:vec4f, @builtin(frag_depth) depth:f32 }
     color=room(reflect(normalize(p-u.eye.xyz),n),.12)*(.12+rim)+v.color.xyz*.12;
     alpha=(.06+rim*.65)*u.settings.y;
   }
-  if(u.settings.x>2.5){
+  if(u.settings.x>2.5 && u.settings.x<3.5){
     alpha=pow(1.0-d,2.0)*u.settings.y*.32;
     color=v.color.xyz*(.7+.3*z);
   }
+  if(u.settings.x>3.5){color=v.color.xyz*(.65+.65*z)+vec3f(.03,.07,.09);alpha=1.0;}
   let depth=clamp(.999-.05/max(.055,dot(p-u.eye.xyz,u.forward.xyz)),0.0,1.0);
   return Fragment(vec4f(tone(color),alpha),depth);
 }

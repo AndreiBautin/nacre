@@ -38,8 +38,10 @@ afterAll(() => device?.destroy());
 async function capture(
   frame: MaterialFrame,
   name: string,
+  particles = false,
+  changed = true,
 ): Promise<Uint8Array> {
-  renderer.draw(frame, camera);
+  renderer.draw(frame, camera, particles, changed);
   const read = device.createBuffer({
     size: 512 * 384 * 4,
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
@@ -93,5 +95,23 @@ test('production paths draw volumes, opaque points, bubbles, vapor and triangles
   expect(grains).not.toEqual(vapor);
   expect(grains).not.toEqual(mesh);
   await device.queue.onSubmittedWorkDone();
+  expect(errors).toEqual([]);
+}, 30000);
+
+test('particle inspection preserves simulation state and restores a cached paused volume exactly', async () => {
+  const engine = createSlime({ seed: 26, budget: 1024 });
+  for (let i = 0; i < 30; i++) engine.step(1 / 60);
+  const positions = engine.frame.positions.slice();
+  const surface = await capture(engine.frame, 'inspect-surface');
+  const points = await capture(engine.frame, 'inspect-particles', true, false);
+  const restored = await capture(
+    engine.frame,
+    'inspect-restored',
+    false,
+    false,
+  );
+  expect(points).not.toEqual(surface);
+  expect(restored).toEqual(surface);
+  expect(engine.frame.positions).toEqual(positions);
   expect(errors).toEqual([]);
 }, 30000);

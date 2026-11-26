@@ -22,6 +22,7 @@ export class MaterialRenderer {
   private depth: GPUTexture | undefined;
   private width = 0;
   private height = 0;
+  private volumeFrame: MaterialFrame | undefined;
 
   private constructor(
     device: GPUDevice,
@@ -168,7 +169,12 @@ export class MaterialRenderer {
     );
   }
 
-  draw(frame: MaterialFrame, camera: Camera): void {
+  draw(
+    frame: MaterialFrame,
+    camera: Camera,
+    particleMode = false,
+    geometryChanged = true,
+  ): void {
     const count = frame.count;
     if (
       !Number.isInteger(count) ||
@@ -180,24 +186,27 @@ export class MaterialRenderer {
     )
       throw new Error('Invalid material frame.');
     const { eye, forward, right, up } = cameraBasis(camera);
-    if (frame.style === 'volume' && count <= 4096) {
-      for (let i = 0; i < count; i++) {
-        const p = i * 3;
-        this.packed.set(
-          [
-            frame.positions[p]!,
-            frame.positions[p + 1]!,
-            frame.positions[p + 2]!,
-            0,
-            0,
-            0,
-            0,
-            frame.radii[i]!,
-          ],
-          i * 8,
-        );
+    if (!particleMode && frame.style === 'volume' && count <= 4096) {
+      if (geometryChanged || this.volumeFrame !== frame) {
+        for (let i = 0; i < count; i++) {
+          const p = i * 3;
+          this.packed.set(
+            [
+              frame.positions[p]!,
+              frame.positions[p + 1]!,
+              frame.positions[p + 2]!,
+              0,
+              0,
+              0,
+              0,
+              frame.radii[i]!,
+            ],
+            i * 8,
+          );
+        }
+        this.volume.load(this.packed.subarray(0, count * 8));
+        this.volumeFrame = frame;
       }
-      this.volume.load(this.packed.subarray(0, count * 8));
       this.volume.draw(
         {
           camera,
@@ -223,7 +232,10 @@ export class MaterialRenderer {
           frame.positions[p]!,
           frame.positions[p + 1]!,
           frame.positions[p + 2]!,
-          Math.max(0.002, Math.min(0.65, frame.radii[i]!)),
+          Math.max(
+            0.006,
+            Math.min(0.65, frame.radii[i]! * (particleMode ? 0.18 : 1)),
+          ),
           frame.colors[p]!,
           frame.colors[p + 1]!,
           frame.colors[p + 2]!,
@@ -232,8 +244,13 @@ export class MaterialRenderer {
         i * 8,
       );
     }
-    const style =
-      frame.style === 'bubbles' ? 2 : frame.style === 'vapor' ? 3 : 0;
+    const style = particleMode
+      ? 4
+      : frame.style === 'bubbles'
+        ? 2
+        : frame.style === 'vapor'
+          ? 3
+          : 0;
     this.params.set([
       ...eye,
       frame.transmission,
@@ -288,7 +305,7 @@ export class MaterialRenderer {
     pass.setBindGroup(0, this.bind);
     pass.setPipeline(this.background);
     pass.draw(3);
-    if (frame.indices && frame.indices.length) {
+    if (!particleMode && frame.indices && frame.indices.length) {
       if (
         frame.indices.length > 8192 * 6 ||
         frame.indices.some((index) => index >= count)
@@ -303,7 +320,9 @@ export class MaterialRenderer {
       pass.setIndexBuffer(this.indices, 'uint32');
       pass.drawIndexed(frame.indices.length);
     } else {
-      pass.setPipeline(style > 1 ? this.transparent : this.points);
+      pass.setPipeline(
+        style === 2 || style === 3 ? this.transparent : this.points,
+      );
       pass.draw(6, count);
     }
     pass.end();
