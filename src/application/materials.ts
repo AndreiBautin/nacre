@@ -6,6 +6,8 @@ import { createMagneticParticles } from '../core/materials/magnetic-particles';
 import { createSmoke } from '../core/materials/smoke';
 import { createFoam } from '../core/materials/foam';
 import { createSilk } from '../core/materials/silk';
+import { createSand } from '../core/materials/sand';
+import { createIce } from '../core/materials/ice';
 import type {
   MaterialEngine,
   MaterialId,
@@ -86,5 +88,21 @@ export const materialScenes: readonly [MaterialScene, ...MaterialScene[]] = [
     hint: 'Lift a fold · Shift for a gust',
     hover: false,
     create: createSilk,
+  },
+  {
+    id: 'sand',
+    name: 'SAND',
+    color: '#d6bd86',
+    hint: 'Pour or rake the grains · Shift to carve a groove',
+    hover: false,
+    create: createSand,
+  },
+  {
+    id: 'ice',
+    name: 'ICE',
+    color: '#ade6ed',
+    hint: 'Click to fracture · Shift to push the pieces',
+    hover: false,
+    create: createIce,
   },
 ];
