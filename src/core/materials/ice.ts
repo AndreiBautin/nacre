@@ -38,7 +38,15 @@ const FLOOR_MU_STATIC = 0.45;
 const FLOOR_MU_KINETIC = 0.25;
 const DAMPING = 0.25;
 const MAX_SPEED = 6;
+/**
+ * Sleeping is decided per rigid fragment, from its fastest particle, so a
+ * body never has some particles zeroed while others still move. Below
+ * REST_SPEED the whole fragment also returns to its previous (already rigid)
+ * pose; otherwise unconverged contact residuals keep resting fragments
+ * creeping indefinitely. Free fall from rest (g * h = 0.08) still moves.
+ */
 const SLEEP_SPEED = 0.03;
+const REST_SPEED = 0.02;
 /** Contact distance between particles of different fragments, x spacing. */
 const CONTACT = 0.92;
 /** Rendered particle radius, x spacing; slightly overlapping for volume. */
@@ -354,6 +362,8 @@ export function createIce(options: MaterialOptions): IceEngine {
   const grainOf = new Int32Array(count);
   const grains = clamp(Math.round(count / PARTICLES_PER_GRAIN), 6, 256);
   const grainCentroid = new Float64Array(grains * 3);
+  /** Fastest particle speed per fragment, for fragment-level sleeping. */
+  const fragmentSpeed = new Float64Array(count);
   const grainSize = new Int32Array(grains);
   const grainReach = new Float64Array(grains);
   const grainReleased = new Uint8Array(grains);
@@ -912,17 +922,14 @@ export function createIce(options: MaterialOptions): IceEngine {
     }
     solveBounds(false);
     const inv = 1 / h;
+    fragmentSpeed.fill(0, 0, componentCount);
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
       let vx = (pos[i3]! - prev[i3]!) * inv * damp;
       let vy = (pos[i3 + 1]! - prev[i3 + 1]!) * inv * damp;
       let vz = (pos[i3 + 2]! - prev[i3 + 2]!) * inv * damp;
       const sp = Math.sqrt(vx * vx + vy * vy + vz * vz);
-      if (sp < SLEEP_SPEED) {
-        vx = 0;
-        vy = 0;
-        vz = 0;
-      } else if (sp > MAX_SPEED) {
+      if (sp > MAX_SPEED) {
         const k = MAX_SPEED / sp;
         vx *= k;
         vy *= k;
@@ -931,6 +938,21 @@ export function createIce(options: MaterialOptions): IceEngine {
       vel[i3] = vx;
       vel[i3 + 1] = vy;
       vel[i3 + 2] = vz;
+      const c = component[i]!;
+      if (sp > fragmentSpeed[c]!) fragmentSpeed[c] = sp;
+    }
+    for (let i = 0; i < count; i++) {
+      const fast = fragmentSpeed[component[i]!]!;
+      if (fast >= SLEEP_SPEED) continue;
+      const i3 = i * 3;
+      if (fast < REST_SPEED) {
+        pos[i3] = prev[i3]!;
+        pos[i3 + 1] = prev[i3 + 1]!;
+        pos[i3 + 2] = prev[i3 + 2]!;
+      }
+      vel[i3] = 0;
+      vel[i3 + 1] = 0;
+      vel[i3 + 2] = 0;
     }
   }
 

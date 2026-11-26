@@ -4,6 +4,7 @@ import {
   SAND_GRAIN_RADIUS,
   SAND_MAX_GRAINS,
   createSand,
+  sandGrainRadius,
   type SandEngine,
 } from '../src/core/materials/sand';
 import {
@@ -138,8 +139,8 @@ test('sand is thousands of warm mineral grains within the cap', () => {
     // Active grains carry world-space radii; reservoir grains are hidden.
     const radius = frame.radii[i]!;
     if (sand.active[i]) {
-      expect(radius).toBeGreaterThan(SAND_GRAIN_RADIUS * 0.8);
-      expect(radius).toBeLessThan(SAND_GRAIN_RADIUS * 1.2);
+      expect(radius).toBeGreaterThan(sand.grainRadius * 0.8);
+      expect(radius).toBeLessThan(sand.grainRadius * 1.2);
     } else expect(radius).toBe(0);
   }
   const big = createSand({ seed: 3, budget: 1e9 });
@@ -156,7 +157,7 @@ test('the starting dune holds a pile of non-overlapping grains', () => {
   const after = pileCenter(sand);
   const height = after[1] - SAND_BOUNDS.min[1];
   // Many grain diameters tall: grains stack instead of spreading to one layer.
-  expect(height).toBeGreaterThan(8 * SAND_GRAIN_RADIUS);
+  expect(height).toBeGreaterThan(8 * sand.grainRadius);
   expect(before[1] - after[1]).toBeLessThan(0.08);
   // Contacts keep grains apart (sampled brute force over active pairs).
   const p = sand.frame.positions;
@@ -174,7 +175,7 @@ test('the starting dune holds a pile of non-overlapping grains', () => {
       worst = Math.max(worst, overlap);
     }
   }
-  expect(worst).toBeLessThan(SAND_GRAIN_RADIUS * 0.6);
+  expect(worst).toBeLessThan(sand.grainRadius * 0.6);
   // At rest after settling: nothing still flying.
   const snap = snapshot(sand);
   run(sand, 30);
@@ -197,13 +198,122 @@ test('primary pours new grains that fall and heap beneath the pointer', () => {
   run(sand, 50, input('primary', 'move', target));
   run(sand, 1, input('primary', 'end', target));
   const poured = sand.activeCount - before;
-  expect(poured).toBeGreaterThan(300);
+  // The stream's volume flux matches 300+ grains of the reference size,
+  // whatever grain size this budget uses.
+  expect(poured * sand.grainRadius ** 3).toBeGreaterThan(
+    300 * SAND_GRAIN_RADIUS ** 3,
+  );
   run(sand, 150);
-  const heap = sandColumn(sand, target[0], target[2], 0.45);
-  expect(heap.n).toBeGreaterThan(poured * 0.5);
+  // Grains are about 0.1 across at this budget, so the heap is wider.
+  const heap = sandColumn(sand, target[0], target[2], 0.75);
+  expect(heap.n).toBeGreaterThan(poured * 0.6);
   // A heap several grains tall, i.e. grains rest on grains.
-  expect(heap.height).toBeGreaterThan(6 * SAND_GRAIN_RADIUS);
+  expect(heap.height).toBeGreaterThan(6 * sand.grainRadius);
   expectBoundedFinite(sand, SAND_BOUNDS);
+}, 30_000);
+
+/** Height and 90th-percentile horizontal reach of the active grains. */
+const duneShape = (sand: SandEngine) => {
+  const p = sand.frame.positions;
+  let n = 0;
+  let cx = 0;
+  let cz = 0;
+  let top = 0;
+  for (let i = 0; i < sand.capacity; i++) {
+    if (!sand.active[i]) continue;
+    n++;
+    cx += p[i * 3]!;
+    cz += p[i * 3 + 2]!;
+    top = Math.max(top, p[i * 3 + 1]! - SAND_BOUNDS.min[1]);
+  }
+  cx /= n;
+  cz /= n;
+  const d: number[] = [];
+  for (let i = 0; i < sand.capacity; i++)
+    if (sand.active[i]) d.push(Math.hypot(p[i * 3]! - cx, p[i * 3 + 2]! - cz));
+  d.sort((a, b) => a - b);
+  return { height: top, reach: d[Math.floor(d.length * 0.9)]! };
+};
+
+test('the dune keeps a useful stage volume at small and large budgets', () => {
+  // Grain size scales with the budget so the sand volume stays constant.
+  expect(sandGrainRadius(SAND_MAX_GRAINS)).toBeCloseTo(SAND_GRAIN_RADIUS, 9);
+  expect(sandGrainRadius(2048)).toBeGreaterThan(SAND_GRAIN_RADIUS * 1.5);
+  expect(sandGrainRadius(1e9)).toBeCloseTo(SAND_GRAIN_RADIUS, 9);
+  expect(sandGrainRadius(NaN)).toBeGreaterThan(0);
+  const shapes = [512, 2048, 8192].map((budget) => {
+    const sand = createSand({ seed: 26, budget });
+    run(sand, budget > 4096 ? 90 : 240);
+    expect(sand.grainRadius).toBeCloseTo(sandGrainRadius(budget), 12);
+    return duneShape(sand);
+  });
+  for (const { height, reach } of shapes) {
+    // A volumetric dune, not a flat disk: the 2048-grain start used to
+    // settle at 0.32 tall over a 0.88 reach (aspect 0.36).
+    expect(height).toBeGreaterThan(0.55);
+    expect(height / reach).toBeGreaterThan(0.45);
+    expect(reach).toBeGreaterThan(1);
+    // It still fits inside the tray rim used for recycling.
+    expect(reach).toBeLessThan(1.6);
+  }
+  // The footprint does not shrink with the point count.
+  const reaches = shapes.map((s) => s.reach);
+  expect(Math.max(...reaches) / Math.min(...reaches)).toBeLessThan(1.15);
+}, 30_000);
+
+test('a settled dune stops creeping while poured sand still avalanches', () => {
+  const sand = createSand({ seed: 26, budget: 2048 });
+  run(sand, 300);
+  const settled = snapshot(sand);
+  const h0 = duneShape(sand).height;
+  run(sand, 600);
+  const moved: number[] = [];
+  const p = sand.frame.positions;
+  for (let i = 0; i < sand.capacity; i++)
+    if (sand.active[i])
+      moved.push(
+        Math.hypot(
+          p[i * 3]! - settled[i * 3]!,
+          p[i * 3 + 1]! - settled[i * 3 + 1]!,
+          p[i * 3 + 2]! - settled[i * 3 + 2]!,
+        ),
+      );
+  moved.sort((a, b) => a - b);
+  // Previously the median grain drifted about 0.04 over these ten seconds.
+  expect(moved[moved.length >> 1]!).toBeLessThan(0.003);
+  expect(h0 - duneShape(sand).height).toBeLessThan(0.02);
+  // Resting sleep must not freeze unstable grains: a pour slumps into a
+  // spread heap instead of standing as a column under the spout.
+  const target: Vec3 = [1.45, SAND_BOUNDS.min[1], 1.35];
+  for (let n = 0; n < 55; n++)
+    sand.step(
+      1 / 60,
+      input('primary', n ? 'move' : 'start', target, [0, 0, 0], 0.65),
+    );
+  sand.step(1 / 60, input('primary', 'end', target));
+  run(sand, 240);
+  const heap = sandColumn(sand, target[0], target[2], 0.3);
+  const wide = sandColumn(sand, target[0], target[2], 0.7);
+  expect(wide.n).toBeGreaterThan(heap.n * 2);
+  expect(heap.height).toBeLessThan(0.75);
+  // Every grain rests on the floor or on another grain (none hang in air).
+  const r = sand.frame.radii;
+  for (let i = 0; i < sand.capacity; i++) {
+    if (!sand.active[i]) continue;
+    const y = p[i * 3 + 1]!;
+    if (y - r[i]! - SAND_BOUNDS.min[1] < 0.01) continue;
+    let supported = false;
+    for (let j = 0; j < sand.capacity && !supported; j++) {
+      if (j === i || !sand.active[j] || p[j * 3 + 1]! >= y) continue;
+      const d = Math.hypot(
+        p[i * 3]! - p[j * 3]!,
+        y - p[j * 3 + 1]!,
+        p[i * 3 + 2]! - p[j * 3 + 2]!,
+      );
+      supported = d < r[i]! + r[j]! + 0.01;
+    }
+    expect(supported).toBe(true);
+  }
 }, 30_000);
 
 test('pouring recycles rim grains once the reservoir is empty', () => {
@@ -400,7 +510,7 @@ test('the intact cluster rests on the floor without drifting', () => {
   let drift = 0;
   for (let i = 0; i < ice.frame.count * 3; i++)
     drift = Math.max(drift, Math.abs(ice.frame.positions[i]! - ice.rest[i]!));
-  expect(drift).toBeLessThan(0.01);
+  expect(drift).toBeLessThan(0.003);
   expect(ice.componentCount).toBe(1);
 }, 30_000);
 
@@ -469,6 +579,84 @@ test('a primary hit breaks bonds locally and frees rigid fragments', () => {
       worst = Math.max(worst, ice.spacing * 0.92 - d);
     }
   expect(worst).toBeLessThan(ice.spacing * 0.45);
+  expectBoundedFinite(ice, ICE_BOUNDS);
+}, 30_000);
+
+test('a held press hits once; pressing again after release hits anew', () => {
+  const ice = createIce({ seed: 6, budget: ICE_BUDGET });
+  const [x, y, z] = pointOf(ice, topIndex(ice));
+  const at: Vec3 = [x, y - 0.35, z];
+  ice.step(1 / 60, input('primary', 'start', at, [0, 0, 0], 0.65));
+  const first = ice.brokenCount;
+  expect(first).toBeGreaterThan(0);
+  // Holding still (the UI re-sends 'move' with zero delta) never re-hits.
+  for (let n = 0; n < 30; n++)
+    ice.step(1 / 60, input('primary', 'move', at, [0, 0, 0], 0.65));
+  expect(ice.brokenCount).toBe(first);
+  ice.step(1 / 60, input('primary', 'end', at, [0, 0, 0], 0.65));
+  run(ice, 10);
+  expect(ice.brokenCount).toBe(first);
+  // After release, a fresh press on the slab fractures again.
+  const slab: Vec3 = [-0.9, ICE_BOUNDS.min[1] + 0.2, 0.3];
+  ice.step(1 / 60, input('primary', 'start', slab, [0, 0, 0], 0.65));
+  ice.step(1 / 60, input('primary', 'end', slab, [0, 0, 0], 0.65));
+  expect(ice.brokenCount).toBeGreaterThan(first);
+}, 30_000);
+
+test('fragments keep their motion, then come fully to rest', () => {
+  const ice = createIce({ seed: 26, budget: 2048 });
+  const [x, y, z] = pointOf(ice, topIndex(ice));
+  const at: Vec3 = [x, y - 0.35, z];
+  // A UI-shaped click: start then end in one frame, radius 0.65.
+  ice.step(1 / 120, input('primary', 'start', at, [0, 0, 0], 0.65));
+  ice.step(1 / 120, input('primary', 'end', at, [0, 0, 0], 0.65));
+  expect(ice.componentCount).toBeGreaterThan(10);
+  const hitAt = snapshot(ice);
+  run(ice, 60);
+  let flying = 0;
+  for (let i = 0; i < ice.frame.count; i++)
+    if (
+      Math.hypot(
+        ice.frame.positions[i * 3]! - hitAt[i * 3]!,
+        ice.frame.positions[i * 3 + 1]! - hitAt[i * 3 + 1]!,
+        ice.frame.positions[i * 3 + 2]! - hitAt[i * 3 + 2]!,
+      ) > 0.05
+    )
+      flying++;
+  // Released chips really travel during the first second.
+  expect(flying).toBeGreaterThan(100);
+  run(ice, 720);
+  // Every fragment then sleeps as a whole: nothing creeps or jitters
+  // (fragments used to keep creeping about a centimetre per second).
+  const rest = snapshot(ice);
+  run(ice, 120);
+  let moved = 0;
+  for (let i = 0; i < rest.length; i++)
+    moved = Math.max(moved, Math.abs(rest[i]! - ice.frame.positions[i]!));
+  expect(moved).toBeLessThan(1e-6);
+  // Sleeping does not hold fragments in mid-air: each one's lowest
+  // particle is on the floor or touching another fragment.
+  const p = ice.frame.positions;
+  const lowest = new Map<number, number>();
+  for (let i = 0; i < ice.frame.count; i++) {
+    const c = ice.component[i]!;
+    const l = lowest.get(c);
+    if (l === undefined || p[i * 3 + 1]! < p[l * 3 + 1]!) lowest.set(c, i);
+  }
+  for (const i of lowest.values()) {
+    if (p[i * 3 + 1]! - ICE_BOUNDS.min[1] < ice.spacing) continue;
+    let touching = false;
+    for (let j = 0; j < ice.frame.count && !touching; j++) {
+      if (ice.component[j] === ice.component[i]) continue;
+      const d = Math.hypot(
+        p[i * 3]! - p[j * 3]!,
+        p[i * 3 + 1]! - p[j * 3 + 1]!,
+        p[i * 3 + 2]! - p[j * 3 + 2]!,
+      );
+      touching = d < ice.spacing * 1.3;
+    }
+    expect(touching).toBe(true);
+  }
   expectBoundedFinite(ice, ICE_BOUNDS);
 }, 30_000);
 

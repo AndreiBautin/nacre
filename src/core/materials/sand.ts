@@ -35,10 +35,16 @@ const SUBSTEP = 1 / 120;
 const MAX_SUBSTEPS = 4;
 const ITERATIONS = 3;
 
-/** Mean grain radius in world units; individual grains vary by +-15 %. */
+/**
+ * Mean grain radius in world units at the full 8192-grain cap. Smaller
+ * budgets use proportionally larger grains (see sandGrainRadius) so the
+ * physical volume of sand on the stage stays useful instead of the whole
+ * dune shrinking with the point count. Individual grains vary by +-15 %.
+ */
 export const SAND_GRAIN_RADIUS = 0.034;
+/** Largest mean grain radius used at tiny budgets. */
+export const SAND_MAX_GRAIN_RADIUS = 0.09;
 const RADIUS_JITTER = 0.15;
-const MAX_RADIUS = SAND_GRAIN_RADIUS * (1 + RADIUS_JITTER);
 
 const GRAVITY = -9.81;
 const MU_STATIC = 0.95;
@@ -48,12 +54,28 @@ const FLOOR_MU_KINETIC = 0.6;
 const DAMPING = 0.6;
 const MAX_SPEED = 8;
 const SLEEP_SPEED = 0.05;
-/** Shock propagation: lower grains are heavier, exp(-k * height). */
-const MASS_SCALE = 3;
+/**
+ * Positional sleeping (Macklin et al. 2014, sec. 4.5): a grain whose substep
+ * displacement is below this speed returns to its previous position. Without
+ * it, unconverged Gauss-Seidel residuals let a resting pile creep outward
+ * indefinitely. Free fall from rest (g * h = 0.08 units/s per substep) and
+ * slopes well above repose still move.
+ */
+const REST_SPEED = 0.02;
+/**
+ * Shock propagation: lower grains are heavier, exp(-k * height), with k per
+ * mean grain radius so the mass ratio per layer is the same at every budget
+ * (deep small-grain piles otherwise slump under unconverged contacts).
+ */
+const MASS_SCALE_PER_RADIUS = 0.24;
 const INITIAL_FRACTION = 0.8;
 const PRESETTLE_STEPS = 40;
 
-/** Grains emitted per second at strength 1 while pouring. */
+/**
+ * Grains emitted per second at strength 1 while pouring, for the reference
+ * grain size. Larger budget-scaled grains pour fewer per second so the
+ * volume flux of the stream stays the same at every budget.
+ */
 const POUR_RATE = 900;
 const POUR_HEIGHT = 0.55;
 const MAX_EMIT_PER_STEP = 64;
@@ -62,7 +84,7 @@ const RECYCLE_SCAN = 384;
 /** Primary drags faster than this (units/s) rake instead of pour. */
 const RAKE_SPEED = 0.6;
 /** Extra reach when listing contact candidates once per substep. */
-const PAIR_MARGIN = 0.25 * SAND_GRAIN_RADIUS;
+const PAIR_MARGIN_SCALE = 0.25;
 /** Pair list capacity per grain; dense packing needs about six. */
 const PAIRS_PER_GRAIN = 12;
 
@@ -78,6 +100,8 @@ export interface SandEngine extends MaterialEngine {
   readonly activeCount: number;
   /** 1 for simulated grains, 0 for reservoir grains. Read-only view. */
   readonly active: Uint8Array;
+  /** Mean grain radius for this budget, in world units. */
+  readonly grainRadius: number;
 }
 
 function finiteOr(value: unknown, fallback: number): number {
@@ -146,11 +170,28 @@ export function grainsForBudget(budget: unknown): number {
   return clamp(b, SAND_MIN_GRAINS, SAND_MAX_GRAINS);
 }
 
+/**
+ * Mean grain radius for a grain count: constant total grain volume, so
+ * radius scales with cbrt(cap / count), clamped for tiny budgets.
+ */
+export function sandGrainRadius(budget: unknown): number {
+  const n = grainsForBudget(budget);
+  return Math.min(
+    SAND_MAX_GRAIN_RADIUS,
+    SAND_GRAIN_RADIUS * Math.cbrt(SAND_MAX_GRAINS / n),
+  );
+}
+
 export function createSand(options: MaterialOptions): SandEngine {
   const opts: Partial<MaterialOptions> =
     typeof options === 'object' && options !== null ? options : {};
   const seed = Math.trunc(finiteOr(opts.seed, 0)) >>> 0;
   const capacity = grainsForBudget(opts.budget);
+  const grainRadius = sandGrainRadius(capacity);
+  const MAX_RADIUS = grainRadius * (1 + RADIUS_JITTER);
+  const PAIR_MARGIN = PAIR_MARGIN_SCALE * grainRadius;
+  const massScale = MASS_SCALE_PER_RADIUS / grainRadius;
+  const pourRate = POUR_RATE * (SAND_GRAIN_RADIUS / grainRadius) ** 3;
 
   const minX = SAND_BOUNDS.min[0];
   const minY = SAND_BOUNDS.min[1];
@@ -223,7 +264,7 @@ export function createSand(options: MaterialOptions): SandEngine {
     rngState = (seed ^ 0x9e3779b9) >>> 0;
     for (let i = 0; i < capacity; i++) {
       const roll = rand();
-      rad[i] = SAND_GRAIN_RADIUS * (1 + RADIUS_JITTER * (2 * rand() - 1));
+      rad[i] = grainRadius * (1 + RADIUS_JITTER * (2 * rand() - 1));
       const tint = 0.9 + 0.16 * rand();
       const base =
         roll < 0.08 ? SAND_DARK : roll > 0.93 ? SAND_QUARTZ : SAND_BASE;
@@ -232,18 +273,29 @@ export function createSand(options: MaterialOptions): SandEngine {
       colors[i * 3 + 2] = Math.min(1, base[2] * tint);
     }
     const initialActive = Math.floor(capacity * INITIAL_FRACTION);
+    // Offset (body-centred) lattice whose layer pitch matches the contact
+    // distance, so each grain starts nested in the hollow of four below it
+    // instead of dropping and spreading the dune during the presettle.
     const spacing = 2 * MAX_RADIUS * 1.01;
-    const layer = spacing * 0.84;
-    // Cone volume ~ n * spacing^3 * 0.75 with height = 0.55 * radius.
-    const slope = 0.55;
+    const layer = spacing * 0.72;
+    // A seeded barchan-like dune: an elongated ridge with a gentle windward
+    // back, a steeper lee slip face just under the measured repose, and a
+    // crest curved by its horns. Volume ~ n * spacing^2 * layer / 2 (BCC).
+    const slope = 0.75;
+    const stretch = 1.3 + 0.2 * rand();
+    const windward = 0.78;
+    const lee = 1.12;
+    const curve = 0.12 + 0.08 * rand();
+    const sign = rand() < 0.5 ? -1 : 1;
+    const cellVolume = (spacing * spacing * layer) / 2;
     const coneR = Math.cbrt(
-      (3 * initialActive * spacing * spacing * layer) / (Math.PI * slope),
+      (3 * initialActive * cellVolume * windward * lee) /
+        (Math.PI * slope * stretch),
     );
     const coneH = coneR * slope;
-    const cx = -0.35 + 0.3 * (rand() - 0.5);
-    const cz = -0.15 + 0.3 * (rand() - 0.5);
-    const stretch = 1 + 0.25 * rand();
-    const reach = coneR * 1.4;
+    const cx = 0.25 * (rand() - 0.5);
+    const cz = 0.25 * (rand() - 0.5);
+    const reach = coneR * stretch * 1.4;
     const span = Math.ceil(reach / spacing);
     const cand: number[] = [];
     const score: number[] = [];
@@ -257,7 +309,9 @@ export function createSand(options: MaterialOptions): SandEngine {
           if (x < minX + MAX_RADIUS || x > maxX - MAX_RADIUS) continue;
           if (z < minZ + MAX_RADIUS || z > maxZ - MAX_RADIUS) continue;
           const rx = (x - cx) / stretch;
-          const rz = z - cz;
+          // Horns trail downwind: the crest bows toward the windward side.
+          const bz = (z - cz) * sign + (curve * (rx * rx)) / coneR;
+          const rz = bz * (bz > 0 ? lee : windward);
           const f = Math.hypot(rx, rz) / coneR + (y - floor) / coneH;
           if (f > 1.6) continue;
           cand.push(x, y, z);
@@ -475,7 +529,7 @@ export function createSand(options: MaterialOptions): SandEngine {
       pos[i3 + 1] = pos[i3 + 1]! + vel[i3 + 1]! * h;
       pos[i3 + 2] = pos[i3 + 2]! + vel[i3 + 2]! * h;
       const height = clamp(pos[i3 + 1]! - floor, 0, 3);
-      invMass[i] = Math.exp(MASS_SCALE * height);
+      invMass[i] = Math.exp(massScale * height);
     }
     solveBounds(true);
     buildGrid();
@@ -493,7 +547,14 @@ export function createSand(options: MaterialOptions): SandEngine {
       let vy = (pos[i3 + 1]! - prev[i3 + 1]!) * inv * damp;
       let vz = (pos[i3 + 2]! - prev[i3 + 2]!) * inv * damp;
       const sp = Math.sqrt(vx * vx + vy * vy + vz * vz);
-      if (sp < SLEEP_SPEED) {
+      if (sp < REST_SPEED) {
+        pos[i3] = prev[i3]!;
+        pos[i3 + 1] = prev[i3 + 1]!;
+        pos[i3 + 2] = prev[i3 + 2]!;
+        vx = 0;
+        vy = 0;
+        vz = 0;
+      } else if (sp < SLEEP_SPEED) {
         vx = 0;
         vy = 0;
         vz = 0;
@@ -538,7 +599,7 @@ export function createSand(options: MaterialOptions): SandEngine {
   }
 
   function pour(dt: number): void {
-    pourCarry += POUR_RATE * input.strength * dt;
+    pourCarry += pourRate * input.strength * dt;
     let emit = Math.min(MAX_EMIT_PER_STEP, Math.floor(pourCarry));
     pourCarry -= emit;
     if (pourCarry > 4) pourCarry = 4;
@@ -675,6 +736,7 @@ export function createSand(options: MaterialOptions): SandEngine {
     frame,
     capacity,
     active,
+    grainRadius,
     get activeCount() {
       return activeCount;
     },
