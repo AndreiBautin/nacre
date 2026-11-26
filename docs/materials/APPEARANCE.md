@@ -10,7 +10,7 @@ The heightfield stays on the square index grid. World x and z use a disc map so 
 
 The rest height sits just above y = -1.25, with a low lip at the rim. Spikes are a fixed spatial lattice (three angled sine products), normalized and raised to a power so tips remain smooth and pointed. Clamping that lattice created flat towers and was removed during browser review. A local magnet adds or removes height. Springs are stiff and heavily damped. Neighbor tension is small so peaks stay narrow instead of melting into one hill. Nothing in the shader scrolls or wobbles the body.
 
-This is still a single-valued sheet. Spikes cannot overhang, fork, or become droplets. Lateral lean is only a few hundredths of a unit, so the disc holds. Colors stay dark (about 0.02 to 0.16 linear). Face normals stay faceted on purpose: smooth normals would blunt the tips. A Blinn lobe on those faces supplies the wet glint. At 1024 vertices the tips are coarse pyramids, not hair-fine needles.
+This is still a single-valued sheet. Spikes cannot overhang, fork, or become droplets. Lateral lean is only a few hundredths of a unit, so the disc holds. Colors stay dark (about 0.02 to 0.16 linear). Browser review replaced face normals with indexed smooth normals: this removes harsh triangular flashes while leaving the pointed silhouette intact. At 1024 vertices the tips are coarse pyramids, not hair-fine needles.
 
 ## Foam
 
@@ -26,7 +26,7 @@ The legacy volume background is still y = -1.42. Only the custom-surface path (`
 
 ## Mesh optics
 
-Indexed vertex normals live in a buffer beside the 8-float point packing. The legacy volume pack is untouched. Meshes with metalness under 0.45 use those normals, so a satin sheet can bend light across a fold. Ferrofluid stays on screen-space face normals.
+Indexed vertex normals live in a buffer beside the 8-float point packing. The legacy volume pack is untouched. All indexed meshes use those normals, so a satin sheet can bend light across a fold and a wet pool avoids visible triangular reflection patches.
 
 Transmission above a small threshold, and only while metalness is low, mixes the opaque lighting with an ice response:
 
@@ -40,4 +40,6 @@ Drawing a 4096-vertex ferrofluid mesh, including the normal accumulate and the b
 
 ## Smoke
 
-Vapor keeps the advected positions and radii. The sprite is a softer exponential puff, held in a blue-lilac range so overlaps do not clip to white as quickly. Wisps do not write depth, so they still stack. There is no shader wind. A very deep plume can still go pale where many puffs share a pixel.
+Vapor keeps the advected positions and radii. Opacity falls smoothly to zero at each sprite boundary, held in a blue-lilac range so overlaps do not clip to white as quickly. Wisps do not write depth, so they still stack. There is no shader wind. A very deep plume can still go pale where many puffs share a pixel. The playground camera frames this tall scene separately, without moving over time.
+
+Clay's custom volume path attenuates studio reflections strongly with roughness. This keeps its matte body distinct from the wet gel and reflective metal on the same stage. A native rendered-image regression compares rough and glossy versions of identical clay geometry.

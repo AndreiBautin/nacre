@@ -315,7 +315,8 @@ fn shade(uv:vec2f)->vec3f {
       let reflectedLight=environment(reflected,u.surface.w);
       let fresnel=.035+.965*pow(1.0-nv,5.0);
       let diffuse=.18+.82*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
-      let dielectric=base*diffuse+reflectedLight*(.08+fresnel*.5)*(1.0-u.surface.w*.65);
+      let gloss=pow(1.0-clamp(u.surface.w,0.0,1.0),4.0);
+      let dielectric=base*diffuse+reflectedLight*(.04+fresnel*.5)*gloss;
       let metallic=reflectedLight*mix(base,vec3f(1),pow(1.0-nv,5.0));
       col=mix(dielectric,metallic,u.optics.x);
       if(u.optics.y>.01){

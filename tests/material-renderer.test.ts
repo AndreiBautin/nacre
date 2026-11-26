@@ -4,6 +4,7 @@ import { PNG } from 'pngjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { MaterialRenderer } from '../src/platform/material-renderer';
 import { createSlime } from '../src/core/materials/slime';
+import { createClay } from '../src/core/materials/clay';
 import { materialScenes } from '../src/application/materials';
 import type { MaterialFrame } from '../src/core/materials/types';
 
@@ -137,5 +138,23 @@ test('particle inspection preserves simulation state and restores a cached pause
   expect(points).not.toEqual(surface);
   expect(restored).toEqual(surface);
   expect(engine.frame.positions).toEqual(positions);
+  expect(errors).toEqual([]);
+}, 30000);
+
+test('rough clay suppresses the wet white studio reflections on the same geometry', async () => {
+  const engine = createClay({ seed: 26, budget: 1024 });
+  const rough = await capture(engine.frame, 'clay-matte');
+  const glossy = await capture(
+    { ...engine.frame, roughness: 0.02 },
+    'clay-gloss-comparison',
+  );
+  const highlights = (pixels: Uint8Array): number => {
+    let count = 0;
+    for (let i = 0; i < pixels.length; i += 4)
+      if ((pixels[i]! + pixels[i + 1]! + pixels[i + 2]!) / 3 > 190) count++;
+    return count;
+  };
+  expect(highlights(glossy)).toBeGreaterThan(highlights(rough) + 40);
+  expect(engine.frame.roughness).toBe(0.65);
   expect(errors).toEqual([]);
 }, 30000);

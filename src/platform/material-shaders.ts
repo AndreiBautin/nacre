@@ -62,7 +62,7 @@ struct Fragment { @location(0) color:vec4f, @builtin(frag_depth) depth:f32 }
   }
   if(u.settings.x>2.5 && u.settings.x<3.5){
     let fall=exp(-d*1.55);
-    alpha=fall*min(.62,u.settings.y*1.45);
+    alpha=pow(max(0.0,1.0-d),2.4)*u.settings.y*.2;
     let core=v.color.xyz*(.38+.42*fall);
     color=mix(vec3f(.07,.065,.12),core,.82)+vec3f(.025,.02,.055)*fall;
   }
@@ -74,7 +74,7 @@ struct Fragment { @location(0) color:vec4f, @builtin(frag_depth) depth:f32 }
   var face=normalize(cross(dpdx(v.world),dpdy(v.world)));
   if(dot(face,u.eye.xyz-v.world)<0.0){face=-face;}
   var n=face;
-  if(u.up.w<0.45 && dot(v.shaded,v.shaded)>0.25){
+  if(dot(v.shaded,v.shaded)>0.25){
     n=normalize(v.shaded);
     if(dot(n,u.eye.xyz-v.world)<0.0){n=-n;}
   }
