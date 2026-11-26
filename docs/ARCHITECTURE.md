@@ -19,9 +19,14 @@ billboards in `material-shaders.ts`; cloth/fragment geometry uses actual indexed
 triangles. The camera moves only on right-drag or scroll. Hidden tabs stop GPU
 work; reduced-motion starts paused and can be overridden by an explicit Play.
 
-At this milestone only Slime, Clay, and Liquid Metal are in the registry. Worker
-checkouts own the remaining seven engines; they must be reviewed before adding
-them here. The experimental route does not touch IndexedDB, migrate saved
+Seven scenes are now in the registry: slime, clay, liquid metal, ferrofluid,
+magnetic particles, smoke and foam. Sand, silk and ice remain in the worker queue.
+Ferrofluid uses an indexed physical heightfield and floor skirt; it is a bounded
+magnetic-pool approximation, separate from the editable free-liquid solver.
+The particle toggle draws the same frame positions without changing simulation
+state. Paused scenes redraw only after view, scene or mode changes, reusing the
+existing density volume when geometry has not changed.
+The experimental route does not touch IndexedDB, migrate saved
 projects, or change existing sculpture snapshots. The archive link opens the
 old editor and its saved projects.
 

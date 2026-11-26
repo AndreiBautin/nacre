@@ -4,8 +4,7 @@ import { PNG } from 'pngjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { MaterialRenderer } from '../src/platform/material-renderer';
 import { createSlime } from '../src/core/materials/slime';
-import { createClay } from '../src/core/materials/clay';
-import { createLiquidMetal } from '../src/core/materials/liquid-metal';
+import { materialScenes } from '../src/application/materials';
 import type { MaterialFrame } from '../src/core/materials/types';
 
 Object.assign(globalThis, globals);
@@ -65,13 +64,38 @@ async function capture(
 }
 
 test('production paths draw volumes, opaque points, bubbles, vapor and triangles', async () => {
-  for (const factory of [createSlime, createClay, createLiquidMetal]) {
-    const engine = factory({ seed: 26, budget: 1024 });
+  for (const scene of materialScenes) {
+    const engine = scene.create({ seed: 26, budget: 1024 });
     for (let i = 0; i < 90; i++) engine.step(1 / 60);
     const pixels = await capture(engine.frame, engine.id);
-    expect(pixels.some((value, index) => index % 4 !== 3 && value > 100)).toBe(
-      true,
+    const blank = await capture(
+      {
+        positions: new Float32Array([100, 100, 100]),
+        colors: new Float32Array(3),
+        radii: new Float32Array([0.01]),
+        count: 1,
+        style: engine.frame.style,
+        roughness: engine.frame.roughness,
+        metalness: engine.frame.metalness,
+        transmission: engine.frame.transmission,
+        opacity: engine.frame.opacity,
+      },
+      `${engine.id}-background`,
     );
+    let visible = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (
+        Math.abs(pixels[i]! - blank[i]!) +
+          Math.abs(pixels[i + 1]! - blank[i + 1]!) +
+          Math.abs(pixels[i + 2]! - blank[i + 2]!) >
+        15
+      )
+        visible++;
+    }
+    expect(
+      visible,
+      `${engine.id} must be visible against its empty stage`,
+    ).toBeGreaterThan(300);
   }
   const frame: MaterialFrame = {
     positions: new Float32Array([-0.5, -0.3, 0, 0.5, -0.3, 0, 0, 0.6, 0]),

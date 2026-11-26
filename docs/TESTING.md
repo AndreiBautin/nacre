@@ -74,3 +74,8 @@ metal, new worker scenes, reset/pause controls and responsive layout still need
 their final browser QA. `node scripts/benchmark-materials.mjs` measures CPU solver
 cost separately from rendering and records the current environment; timing is
 not asserted in CI because desktop/GPU contention would make it unreliable.
+
+All seven integrated scenes are now rendered through the production pipelines in
+native tests and compared with their empty stage; a bright background alone is
+not enough to pass. Particle inspection must change rendered pixels, preserve
+simulation positions and restore the cached paused volume byte-for-byte.

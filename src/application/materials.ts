@@ -1,6 +1,10 @@
 import { createSlime } from '../core/materials/slime';
 import { createClay } from '../core/materials/clay';
 import { createLiquidMetal } from '../core/materials/liquid-metal';
+import { createFerrofluid } from '../core/materials/ferrofluid';
+import { createMagneticParticles } from '../core/materials/magnetic-particles';
+import { createSmoke } from '../core/materials/smoke';
+import { createFoam } from '../core/materials/foam';
 import type {
   MaterialEngine,
   MaterialId,
@@ -17,7 +21,7 @@ export interface MaterialScene {
 }
 
 /** Integration owns this registry; workers own independent engines only. */
-export const materialScenes: readonly MaterialScene[] = [
+export const materialScenes: readonly [MaterialScene, ...MaterialScene[]] = [
   {
     id: 'slime',
     name: 'SLIME',
@@ -41,5 +45,37 @@ export const materialScenes: readonly MaterialScene[] = [
     hint: 'Push it into shape',
     hover: false,
     create: createClay,
+  },
+  {
+    id: 'ferrofluid',
+    name: 'FERROFLUID',
+    color: '#586779',
+    hint: 'Move the magnet · Shift to repel',
+    hover: true,
+    create: createFerrofluid,
+  },
+  {
+    id: 'magnetic-particles',
+    name: 'MAGNETIC PARTICLES',
+    color: '#90b4cb',
+    hint: 'Gather the filings · Shift to scatter',
+    hover: true,
+    create: createMagneticParticles,
+  },
+  {
+    id: 'smoke',
+    name: 'SMOKE',
+    color: '#a49cda',
+    hint: 'Sweep through the plume',
+    hover: true,
+    create: createSmoke,
+  },
+  {
+    id: 'foam',
+    name: 'FOAM',
+    color: '#a2ddd2',
+    hint: 'Pop a bubble · Shift to inflate',
+    hover: false,
+    create: createFoam,
   },
 ];

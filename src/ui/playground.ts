@@ -72,8 +72,8 @@ function pauseLabel(): void {
   pause.title = paused ? 'Play' : 'Pause';
 }
 function select(id: string): void {
-  const next = materialScenes.find((item) => item.id === id);
-  if (!next) return;
+  const next =
+    materialScenes.find((item) => item.id === id) ?? materialScenes[0];
   scene = next;
   needsDraw = true;
   geometryDirty = true;
@@ -88,14 +88,15 @@ function select(id: string): void {
   hint.textContent = scene.hint;
   for (const button of root!.querySelectorAll<HTMLButtonElement>(
     '[data-material]',
-  ))
-    button.setAttribute(
-      'aria-pressed',
-      String(button.dataset['material'] === id),
-    );
+  )) {
+    const selected = button.dataset['material'] === next.id;
+    button.setAttribute('aria-pressed', String(selected));
+    if (selected)
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   const url = new URL(location.href);
   url.searchParams.set('playground', '1');
-  url.searchParams.set('scene', id);
+  url.searchParams.set('scene', next.id);
   history.replaceState(null, '', url);
 }
 for (const button of root.querySelectorAll<HTMLButtonElement>(
