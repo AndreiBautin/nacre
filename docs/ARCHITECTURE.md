@@ -69,7 +69,17 @@ separate and merge through density; there is no fixed-topology sculpture mesh.
 Autosave calls `Studio.save`. `validateSnapshot` in `src/core/project.ts`
 checks the state; `BrowserStore` in `src/platform/storage.ts` writes one
 IndexedDB transaction. Snapshots include positions, velocities, freeze flags,
-camera, material, light, and gravity. Capture uses an owned GPU texture and
+camera, material, light, and gravity. Position checks use the ray-march box
+`vec3f(2.9)` in `platform/shaders.ts`. That WGSL literal is `Math.fround(2.9)`,
+which is slightly larger than the decimal 2.9, so a GPU readback of an anchor
+authored at exactly 2.9 still validates. Values past that float32 edge are
+rejected. The check copies the authored coordinate and does not round it.
+The moving-particle solver is a different, tighter clamp: x/z and the ceiling
+are ±2.65, and the floor is -1.25 with gravity or -2.6 without. Frozen
+particles return before that clamp, so a frozen anchor may remain on the
+float32 workspace edge. Ten-scene trays (sand, silk, smoke, and the others)
+are separate and do not use this snapshot bound. `FluidGPU.load` writes the
+float32 particle buffer as given. Capture uses an owned GPU texture and
 readback buffer, avoiding reliance on the canvas swapchain lifetime.
 `src/platform/image.ts` encodes pixels using an offscreen 2D canvas.
 

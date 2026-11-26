@@ -115,7 +115,10 @@ export function validateSnapshot(input: unknown): Snapshot {
     if (!finite(value) || Math.abs(value) > 30)
       throw new Error('Project contains invalid particle values.');
     const field = i % 8;
-    if (field < 3 && Math.abs(value) > 2.9)
+    // Ray-march workspace is WGSL vec3f(2.9). A float32 readback of the
+    // decimal 2.9 is Math.fround(2.9), slightly larger than 2.9. Accept that
+    // exact edge only. Keep the authored number, including negative zero.
+    if (field < 3 && Math.abs(value) > Math.fround(2.9))
       throw new Error('A particle is outside the workspace.');
     if (field === 3 && value !== 0 && value !== 1)
       throw new Error('Project freeze data is invalid.');

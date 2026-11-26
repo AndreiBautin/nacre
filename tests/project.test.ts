@@ -72,6 +72,50 @@ test('backup round trips every editable setting including pinned positions', () 
   restored.particles[0] = 2;
   expect(p.particles[0]).toBe(0.1);
 });
+function nextFloat32Away(value: number): number {
+  const bits = new Uint32Array(new Float32Array([value]).buffer);
+  bits[0] = (bits[0] ?? 0) + 1;
+  return new Float32Array(bits.buffer)[0]!;
+}
+test('float32 workspace edges round-trip and the next float stays outside', () => {
+  const edge = Math.fround(2.9);
+  const between = (2.9 + edge) / 2;
+  const particles = [between, -edge, 2.9, 1, -0, 0, 0, Math.fround(0.15)];
+  const snapshot = { ...project(), particles };
+  const restored = validateSnapshot(snapshot);
+  expect(restored.particles[0]).toBe(between);
+  expect(restored.particles[1]).toBe(-edge);
+  expect(restored.particles[2]).toBe(2.9);
+  expect(restored.particles[3]).toBe(1);
+  expect(Object.is(restored.particles[4], -0)).toBe(true);
+  expect(
+    parseProject(
+      JSON.stringify({
+        ...snapshot,
+        particles: [edge, -2.9, -edge, 1, 0, 0, 0, 0],
+      }),
+    ).particles,
+  ).toEqual([edge, -2.9, -edge, 1, 0, 0, 0, 0]);
+  expect(snapshot.particles[0]).toBe(between);
+  expect(() =>
+    validateSnapshot({
+      ...project(),
+      particles: [nextFloat32Away(edge), 0, 0, 0, 0, 0, 0, 0],
+    }),
+  ).toThrow('outside the workspace');
+  expect(() =>
+    validateSnapshot({
+      ...project(),
+      particles: [0, nextFloat32Away(-edge), 0, 1, 0, 0, 0, 0],
+    }),
+  ).toThrow('outside the workspace');
+  expect(() =>
+    validateSnapshot({
+      ...project(),
+      particles: [0, 0, edge + 1e-9, 0, 0, 0, 0, 0],
+    }),
+  ).toThrow('outside the workspace');
+});
 test.each([
   { version: 2 },
   { material: 'unknown' },

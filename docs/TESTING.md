@@ -18,7 +18,11 @@ adapter is a failure, not a skipped graphics test.
   particle inspection without state changes, and exact cached paused rendering.
 - The archive suite retains import/storage round trips, bounded unknown input,
   undo history, frozen anchors, split/merge behavior, captures, and legacy
-  material compatibility.
+  material compatibility. Position checks accept the float32 workspace edge
+  `Math.fround(2.9)` on each axis, including a Dawn readback of a decimal 2.9
+  anchor, and reject the next float beyond that edge. They still reject
+  nonfinite values, bad freeze flags, and out-of-range sizes. They do not apply
+  the moving-particle solver clamp of 2.65, and they do not change ten-scene trays.
 - Eleven deliberate lint violations prove that architecture boundaries, ambient
   services, raw logging, storage and configuration restrictions actually fail.
 - `scripts/check-secrets.mjs` scans reachable commits, the index and working

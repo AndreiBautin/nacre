@@ -6,7 +6,14 @@ import {
   type RenderSettings,
 } from '../src/platform/gpu';
 import { createPreset } from '../src/core/presets';
-import { MATERIALS, ANIMATED_MATERIALS, PRESETS } from '../src/core/project';
+import {
+  MATERIALS,
+  ANIMATED_MATERIALS,
+  PRESETS,
+  parseProject,
+  validateSnapshot,
+  type Snapshot,
+} from '../src/core/project';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { integrateIsolated } from '../src/core/simulation';
@@ -469,3 +476,86 @@ test.each(PRESETS)(
   },
   30000,
 );
+test('workspace-edge anchors survive GPU readback, archive restore, and reload', async () => {
+  const edge = Math.fround(2.9);
+  const authored = new Float32Array([
+    2.9,
+    -2.9,
+    0,
+    1,
+    -0,
+    0,
+    0,
+    0,
+    -2.9,
+    edge,
+    -edge,
+    1,
+    0,
+    0,
+    0,
+    Math.fround(0.15),
+  ]);
+  engine.load(authored);
+  engine.brush.active = false;
+  const read = await engine.readParticles();
+  expect(Array.from(read)).toEqual([
+    edge,
+    -edge,
+    0,
+    1,
+    -0,
+    0,
+    0,
+    0,
+    -edge,
+    edge,
+    -edge,
+    1,
+    0,
+    0,
+    0,
+    Math.fround(0.15),
+  ]);
+  expect(Object.is(read[4], -0)).toBe(true);
+  const snapshot: Snapshot = {
+    version: 1,
+    id: 'edge-readback',
+    name: 'Edge readback',
+    updatedAt: 1,
+    preset: 'fold',
+    material: 'slime',
+    gravity: false,
+    camera: { yaw: 0, pitch: 0, distance: 6 },
+    light: 1,
+    particles: Array.from(read),
+  };
+  const validated = validateSnapshot(snapshot);
+  expect(validated.particles).toEqual(snapshot.particles);
+  expect(Object.is(validated.particles[4], -0)).toBe(true);
+  const fromFile = parseProject(JSON.stringify(snapshot)).particles;
+  expect(fromFile[0]).toBe(edge);
+  expect(fromFile[1]).toBe(-edge);
+  expect(fromFile[8]).toBe(-edge);
+  expect(fromFile[9]).toBe(edge);
+  expect(fromFile[10]).toBe(-edge);
+  expect(fromFile[3]).toBe(1);
+  expect(fromFile[11]).toBe(1);
+  expect(Object.is(fromFile[4], 0)).toBe(true);
+  engine.load(read);
+  expect(Array.from(await engine.readParticles())).toEqual(snapshot.particles);
+  for (let frame = 0; frame < 5; frame++)
+    engine.draw({ ...settings, material: 'slime' }, 1 / 60, true);
+  const held = await engine.readParticles();
+  expect(Array.from(held.slice(0, 4))).toEqual([edge, -edge, 0, 1]);
+  expect(Array.from(held.slice(8, 12))).toEqual([-edge, edge, -edge, 1]);
+  const beyond = new Float32Array(read);
+  new Uint32Array(beyond.buffer)[0]! += 1;
+  engine.load(beyond);
+  const outside = await engine.readParticles();
+  expect(outside[0]).toBeGreaterThan(edge);
+  expect(() =>
+    validateSnapshot({ ...snapshot, particles: Array.from(outside) }),
+  ).toThrow('outside the workspace');
+  expect(errors).toEqual([]);
+}, 30000);
