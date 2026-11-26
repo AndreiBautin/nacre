@@ -5,6 +5,7 @@
 - NACRE is the display name. Preserve the legacy IndexedDB name
   and .molt import compatibility when changing the visible identity.
 - Run npm run verify before reporting completion and before publication.
+- Finish visible browser work with the left-monitor Chrome window in browser-level fullscreen (F11). Preserve the other monitor's CLI view. Two active providers get equal-height panes; do not reserve space for a provider that has not started. Use the actual interactive provider CLI, and verify edits or commits before describing a worker as making implementation progress.
 - Core owns project/simulation rules. Platform owns browser/GPU/storage APIs.
 - Frozen particles retain their exact anchors; do not implement freeze as a
   visual material switch or stop motion globally for partial freeze.
