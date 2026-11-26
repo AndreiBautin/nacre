@@ -183,6 +183,25 @@ fn environment(d: vec3f, rough: f32) -> vec3f {
   col+=vec3f(1.0)*rim*2.0;
   return col*u.eye.w;
 }
+fn backgroundAt(ro: vec3f, rd: vec3f, floorY: f32) -> vec3f {
+  var col=mix(vec3f(.004,.007,.014),vec3f(.018,.028,.052),smoothstep(-.5,.8,rd.y));
+  if(abs(rd.y)>.00001){
+    let t=(floorY-ro.y)/rd.y;
+    if(t>0.0){
+      let p=ro+rd*t;
+      let radius=length(p.xz);
+      let stage=1.0-smoothstep(2.05,2.075,radius);
+      let floor=vec3f(.012,.018,.030)+vec3f(.008)*exp(-radius*radius*.08);
+      let pedestal=vec3f(.008,.012,.020)+vec3f(.008)*smoothstep(0.0,2.0,radius);
+      col=mix(floor,pedestal,stage);
+      let rim=smoothstep(2.025,2.04,radius)*(1.0-smoothstep(2.045,2.065,radius));
+      col+=vec3f(.045,.065,.095)*rim;
+      let shadow=exp(-dot(p.xz,p.xz)*1.15)*.38;
+      col*=1.0-shadow;
+    }
+  }
+  return col;
+}
 fn background(ro: vec3f, rd: vec3f) -> vec3f {
   var col=mix(vec3f(.004,.007,.014),vec3f(.018,.028,.052),smoothstep(-.5,.8,rd.y));
   if(abs(rd.y)>.00001){
@@ -223,7 +242,7 @@ fn shade(uv:vec2f)->vec3f {
     previous = t;
     t += select(select(.065,.04,u.settings.x>.5), select(.028,.018,u.settings.x>.5), d > .15);
   }
-  var col = background(ro,rd);
+  var col = select(background(ro,rd), backgroundAt(ro,rd,-1.25), u.optics.z>.5);
   if (hit) {
     var a = previous; var b = t;
     for (var j = 0; j < 5; j++) { let mid = (a+b)*.5; if (density(ro+rd*mid)>iso) { b=mid; } else { a=mid; } }
@@ -304,7 +323,7 @@ fn shade(uv:vec2f)->vec3f {
         var thickness=.035;
         for(var k=0;k<44;k++){if(density(p+inside*thickness)<iso){break;}thickness+=.035;}
         let absorb=exp(-(vec3f(1)-base)*thickness*2.0);
-        let transmitted=background(p+inside*thickness,inside)*absorb+base*(1.0-exp(-thickness*2.2))*diffuse*.65;
+        let transmitted=backgroundAt(p+inside*thickness,inside,-1.25)*absorb+base*(1.0-exp(-thickness*2.2))*diffuse*.65;
         col=mix(col,mix(transmitted,reflectedLight,fresnel),u.optics.y);
       }
     }

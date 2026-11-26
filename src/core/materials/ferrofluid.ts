@@ -8,8 +8,9 @@ import type {
 const CAP = 4096;
 const INDEX_CAP = 8192 * 6;
 const FLOOR_Y = -1.25;
-const REST_Y = -0.55;
+const REST_Y = -1.08;
 const SPAN = 3.2;
+const POOL_RADIUS = SPAN / 2;
 const MAX_DT = 1 / 30;
 const HOME_X = 0.32;
 const HOME_Y = 0.62;
@@ -21,6 +22,17 @@ function finite(value: number, fallback: number): number {
 
 function clamp(value: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, value));
+}
+
+/** Square grid coordinate in [-1, 1] mapped onto a disc of `radius`. */
+export function ferrofluidDisc(
+  gx: number,
+  gz: number,
+  radius: number,
+): [number, number] {
+  const x = gx * Math.sqrt(Math.max(0, 1 - (gz * gz) / 2)) * radius;
+  const z = gz * Math.sqrt(Math.max(0, 1 - (gx * gx) / 2)) * radius;
+  return [x, z];
 }
 
 function mulberry32(seed: number): () => number {
@@ -80,9 +92,15 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
   for (let iz = 0; iz < rows; iz += 1) {
     for (let ix = 0; ix < cols; ix += 1) {
       const cell = iz * cols + ix;
-      cellX[cell] = -SPAN / 2 + (ix / (cols - 1)) * SPAN;
-      cellZ[cell] = -SPAN / 2 + (iz / (rows - 1)) * SPAN;
-      restHeight[cell] = REST_Y + (random() - 0.5) * 0.012;
+      const gx = (ix / (cols - 1)) * 2 - 1;
+      const gz = (iz / (rows - 1)) * 2 - 1;
+      const [x, z] = ferrofluidDisc(gx, gz, POOL_RADIUS);
+      cellX[cell] = x;
+      cellZ[cell] = z;
+      const radial = Math.min(1, Math.hypot(x, z) / POOL_RADIUS);
+      const lip = Math.min(1, Math.max(0, (1.04 - radial) / 0.18));
+      restHeight[cell] =
+        FLOOR_Y + 0.035 + lip * 0.045 + (random() - 0.5) * 0.006;
     }
   }
 
@@ -115,33 +133,37 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
     count,
     style: 'surface',
     indices,
-    roughness: 0.16,
-    metalness: 0.78,
+    roughness: 0.2,
+    metalness: 0.72,
     transmission: 0.03,
     opacity: 1,
   };
 
   function pattern(x: number, z: number): number {
-    const frequency = 4.35;
+    const frequency = 10.4;
     const a =
       Math.sin(frequency * x + phaseA) *
       Math.cos(frequency * z * 0.866 + phaseB);
     const b = Math.sin(frequency * (0.5 * x + 0.866 * z) + phaseC);
     const c = Math.cos(frequency * (0.5 * x - 0.866 * z) + phaseD);
-    const mixed = (a + b + c) / 3;
-    return mixed > 0 ? mixed : mixed * 0.2;
+    const mixed =
+      Math.max(0, a) + Math.max(0, b * 0.85) + Math.max(0, c * 0.85);
+    const gate = (mixed / 1.7 - 0.78) / 0.22;
+    return Math.pow(clamp(gate, 0, 1), 1.25);
   }
 
   function liftAt(x: number, z: number): number {
     const dx = x - magnet.x;
     const dz = z - magnet.z;
     const horiz2 = dx * dx + dz * dz;
-    const gap = Math.max(0.28, magnet.y - REST_Y);
-    const dome = Math.exp(-horiz2 / (2 * 0.5 * 0.5));
-    const spikes = Math.max(0, pattern(x, z));
-    const shape = dome * (0.42 + 0.58 * spikes);
-    const field = (magnet.gain * 1.25 * shape) / gap;
-    return clamp(magnet.polarity * field, -0.9, 1.6);
+    const gap = Math.max(0.22, magnet.y - REST_Y);
+    const dome = Math.exp(-horiz2 / (2 * 0.34 * 0.34));
+    const radial = Math.min(1, Math.hypot(x, z) / POOL_RADIUS);
+    const lip = clamp((1.02 - radial) / 0.2, 0, 1);
+    const spikes = pattern(x, z) * lip;
+    const forest = spikes * 1.25;
+    const magnetic = (dome * (0.16 + spikes * 1.85) * magnet.gain * 1.05) / gap;
+    return clamp(forest + magnet.polarity * magnetic, -0.4, 1.5);
   }
 
   function shade(cell: number, top: number): void {
@@ -152,10 +174,10 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
     const north = height[Math.max(0, iz - 1) * cols + ix] ?? top;
     const south = height[Math.min(rows - 1, iz + 1) * cols + ix] ?? top;
     const slope = Math.abs(east - west) + Math.abs(south - north);
-    const shine = clamp((top - REST_Y) * 0.5 + slope * 2.1, 0, 1);
-    colors[cell * 3] = 0.04 + shine * 0.055;
-    colors[cell * 3 + 1] = 0.05 + shine * 0.07;
-    colors[cell * 3 + 2] = 0.075 + shine * 0.11;
+    const shine = clamp((top - REST_Y) * 0.28 + slope * 1.15, 0, 1);
+    colors[cell * 3] = 0.03 + shine * 0.05;
+    colors[cell * 3 + 1] = 0.036 + shine * 0.055;
+    colors[cell * 3 + 2] = 0.052 + shine * 0.09;
     radii[cell] = 0.02;
   }
 
@@ -169,7 +191,7 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
       const x = cellX[cell] ?? 0;
       const z = cellZ[cell] ?? 0;
       const rest = restHeight[cell] ?? REST_Y;
-      height[cell] = clamp(rest + liftAt(x, z), FLOOR_Y + 0.08, 1.7);
+      height[cell] = clamp(rest + liftAt(x, z), FLOOR_Y + 0.03, 1.7);
       velocity[cell] = 0;
       offsetX[cell] = 0;
       offsetZ[cell] = 0;
@@ -195,17 +217,17 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
       positions[vertex * 3] = positions[topIndex * 3] ?? 0;
       positions[vertex * 3 + 1] = FLOOR_Y;
       positions[vertex * 3 + 2] = positions[topIndex * 3 + 2] ?? 0;
-      colors[vertex * 3] = (colors[topIndex * 3] ?? 0.04) * 0.55;
-      colors[vertex * 3 + 1] = (colors[topIndex * 3 + 1] ?? 0.05) * 0.55;
-      colors[vertex * 3 + 2] = (colors[topIndex * 3 + 2] ?? 0.07) * 0.62;
+      colors[vertex * 3] = (colors[topIndex * 3] ?? 0.03) * 0.72;
+      colors[vertex * 3 + 1] = (colors[topIndex * 3 + 1] ?? 0.036) * 0.72;
+      colors[vertex * 3 + 2] = (colors[topIndex * 3 + 2] ?? 0.052) * 0.78;
       radii[vertex] = 0.02;
     }
   }
 
   function integrate(dt: number): void {
-    const stiffness = 22;
-    const damping = 7.5;
-    const tension = 14;
+    const stiffness = 34;
+    const damping = 11;
+    const tension = 1.8;
     for (let iz = 0; iz < rows; iz += 1) {
       for (let ix = 0; ix < cols; ix += 1) {
         const cell = iz * cols + ix;
@@ -224,7 +246,7 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
           (target - h) * stiffness + laplacian * tension - v * damping;
         v = clamp(v + accel * dt, -2.5, 2.5);
         velocity[cell] = v;
-        height[cell] = clamp(h + v * dt, FLOOR_Y + 0.06, 1.75);
+        height[cell] = clamp(h + v * dt, FLOOR_Y + 0.028, 1.75);
 
         const dx = magnet.x - x;
         const dz = magnet.z - z;
@@ -249,8 +271,8 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
         );
         velocityX[cell] = vx;
         velocityZ[cell] = vz;
-        offsetX[cell] = clamp(ox + vx * dt, -0.28, 0.28);
-        offsetZ[cell] = clamp(oz + vz * dt, -0.28, 0.28);
+        offsetX[cell] = clamp(ox + vx * dt, -0.05, 0.05);
+        offsetZ[cell] = clamp(oz + vz * dt, -0.05, 0.05);
       }
     }
   }

@@ -10,12 +10,15 @@ export class MaterialRenderer {
   private readonly target: RenderTarget;
   private readonly volume: FluidGPU;
   private readonly packed = new Float32Array(8192 * 8);
+  private readonly normals = new Float32Array(8192 * 4);
   private readonly params = new Float32Array(20);
   private readonly particleBuffer: GPUBuffer;
+  private readonly normalBuffer: GPUBuffer;
   private readonly uniform: GPUBuffer;
   private readonly indices: GPUBuffer;
   private readonly points: GPURenderPipeline;
   private readonly transparent: GPURenderPipeline;
+  private readonly bubbles: GPURenderPipeline;
   private readonly mesh: GPURenderPipeline;
   private readonly background: GPURenderPipeline;
   private readonly bind: GPUBindGroup;
@@ -35,6 +38,10 @@ export class MaterialRenderer {
     this.volume = volume;
     this.particleBuffer = device.createBuffer({
       size: this.packed.byteLength,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.normalBuffer = device.createBuffer({
+      size: this.normals.byteLength,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
     this.uniform = device.createBuffer({
@@ -57,6 +64,11 @@ export class MaterialRenderer {
           visibility: GPUShaderStage.VERTEX,
           buffer: { type: 'read-only-storage' },
         },
+        {
+          binding: 2,
+          visibility: GPUShaderStage.VERTEX,
+          buffer: { type: 'read-only-storage' },
+        },
       ],
     });
     const pipelineLayout = device.createPipelineLayout({
@@ -66,7 +78,8 @@ export class MaterialRenderer {
     const make = (
       vertex: string,
       fragment: string,
-      alpha: boolean,
+      blend: boolean,
+      depthWrite: boolean,
     ): GPURenderPipeline =>
       device.createRenderPipeline({
         layout: pipelineLayout,
@@ -77,7 +90,7 @@ export class MaterialRenderer {
           targets: [
             {
               format,
-              ...(alpha
+              ...(blend
                 ? {
                     blend: {
                       color: {
@@ -97,19 +110,26 @@ export class MaterialRenderer {
         primitive: { topology: 'triangle-list', cullMode: 'none' },
         depthStencil: {
           format: 'depth24plus',
-          depthWriteEnabled: !alpha,
+          depthWriteEnabled: depthWrite,
           depthCompare: 'less-equal',
         },
       });
-    this.points = make('pointVertex', 'pointFragment', false);
-    this.transparent = make('pointVertex', 'pointFragment', true);
-    this.mesh = make('meshVertex', 'meshFragment', false);
-    this.background = make('backgroundVertex', 'backgroundFragment', false);
+    this.points = make('pointVertex', 'pointFragment', false, true);
+    this.transparent = make('pointVertex', 'pointFragment', true, false);
+    this.bubbles = make('pointVertex', 'pointFragment', true, true);
+    this.mesh = make('meshVertex', 'meshFragment', false, true);
+    this.background = make(
+      'backgroundVertex',
+      'backgroundFragment',
+      false,
+      true,
+    );
     this.bind = device.createBindGroup({
       layout,
       entries: [
         { binding: 0, resource: { buffer: this.uniform } },
         { binding: 1, resource: { buffer: this.particleBuffer } },
+        { binding: 2, resource: { buffer: this.normalBuffer } },
       ],
     });
   }
@@ -271,6 +291,14 @@ export class MaterialRenderer {
       0,
       this.packed.subarray(0, count * 8),
     );
+    if (!particleMode && frame.indices && frame.indices.length) {
+      this.accumulateNormals(count, frame.indices);
+      this.device.queue.writeBuffer(
+        this.normalBuffer,
+        0,
+        this.normals.subarray(0, count * 4),
+      );
+    }
     if (
       !this.depth ||
       this.width !== this.target.width ||
@@ -321,11 +349,64 @@ export class MaterialRenderer {
       pass.drawIndexed(frame.indices.length);
     } else {
       pass.setPipeline(
-        style === 2 || style === 3 ? this.transparent : this.points,
+        style === 2
+          ? this.bubbles
+          : style === 3
+            ? this.transparent
+            : this.points,
       );
       pass.draw(6, count);
     }
     pass.end();
     this.device.queue.submit([encoder.finish()]);
+  }
+
+  /** Indexed vertex normals for smooth opaque meshes. Spikes keep face normals. */
+  private accumulateNormals(count: number, indices: Uint32Array): void {
+    this.normals.fill(0, 0, count * 4);
+    const packed = this.packed;
+    for (let triangle = 0; triangle < indices.length; triangle += 3) {
+      const ia = indices[triangle] ?? 0;
+      const ib = indices[triangle + 1] ?? 0;
+      const ic = indices[triangle + 2] ?? 0;
+      const ax = packed[ia * 8] ?? 0;
+      const ay = packed[ia * 8 + 1] ?? 0;
+      const az = packed[ia * 8 + 2] ?? 0;
+      const bx = packed[ib * 8] ?? 0;
+      const by = packed[ib * 8 + 1] ?? 0;
+      const bz = packed[ib * 8 + 2] ?? 0;
+      const cx = packed[ic * 8] ?? 0;
+      const cy = packed[ic * 8 + 1] ?? 0;
+      const cz = packed[ic * 8 + 2] ?? 0;
+      const abx = bx - ax;
+      const aby = by - ay;
+      const abz = bz - az;
+      const acx = cx - ax;
+      const acy = cy - ay;
+      const acz = cz - az;
+      const nx = aby * acz - abz * acy;
+      const ny = abz * acx - abx * acz;
+      const nz = abx * acy - aby * acx;
+      for (const index of [ia, ib, ic]) {
+        this.normals[index * 4] = (this.normals[index * 4] ?? 0) + nx;
+        this.normals[index * 4 + 1] = (this.normals[index * 4 + 1] ?? 0) + ny;
+        this.normals[index * 4 + 2] = (this.normals[index * 4 + 2] ?? 0) + nz;
+      }
+    }
+    for (let index = 0; index < count; index += 1) {
+      const x = this.normals[index * 4] ?? 0;
+      const y = this.normals[index * 4 + 1] ?? 0;
+      const z = this.normals[index * 4 + 2] ?? 0;
+      const length = Math.hypot(x, y, z);
+      if (length < 1e-8) {
+        this.normals[index * 4] = 0;
+        this.normals[index * 4 + 1] = 1;
+        this.normals[index * 4 + 2] = 0;
+      } else {
+        this.normals[index * 4] = x / length;
+        this.normals[index * 4 + 1] = y / length;
+        this.normals[index * 4 + 2] = z / length;
+      }
+    }
   }
 }
