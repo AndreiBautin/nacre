@@ -13,7 +13,7 @@ import {
 } from '../core/simulation';
 export const common = /* wgsl */ `
 struct Particle { p: vec4f, v: vec4f }
-struct Params { a: vec4f, brush: vec4f, delta: vec4f, action: vec4f, eye: vec4f, forward: vec4f, right: vec4f, up: vec4f, settings: vec4f }
+struct Params { a: vec4f, brush: vec4f, delta: vec4f, action: vec4f, eye: vec4f, forward: vec4f, right: vec4f, up: vec4f, settings: vec4f, surface: vec4f, optics: vec4f }
 @group(0) @binding(0) var<uniform> u: Params;
 fn cell(p: vec3f) -> vec3i { return clamp(vec3i(floor((p + 3.0) / .375)), vec3i(0), vec3i(15)); }
 fn index(c: vec3i) -> u32 { return u32(c.x + c.y * 16 + c.z * 256); }
@@ -290,6 +290,23 @@ fn shade(uv:vec2f)->vec3f {
       let body=vec3f(.08,.42,.20)*(1.0-exp(-thickness*4.0))*light;
       let fresnel=.022+.978*pow(1.0-nv,5.0);
       col=mix(behind*.8+body,environment(reflected,.30),fresnel)+environment(reflected,.3)*.025;
+    }
+    if(u.optics.z>.5){
+      let base=u.surface.xyz;
+      let reflectedLight=environment(reflected,u.surface.w);
+      let fresnel=.035+.965*pow(1.0-nv,5.0);
+      let diffuse=.18+.82*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
+      let dielectric=base*diffuse+reflectedLight*(.08+fresnel*.5)*(1.0-u.surface.w*.65);
+      let metallic=reflectedLight*mix(base,vec3f(1),pow(1.0-nv,5.0));
+      col=mix(dielectric,metallic,u.optics.x);
+      if(u.optics.y>.01){
+        let inside=refract(rd,n,1.0/1.36);
+        var thickness=.035;
+        for(var k=0;k<44;k++){if(density(p+inside*thickness)<iso){break;}thickness+=.035;}
+        let absorb=exp(-(vec3f(1)-base)*thickness*2.0);
+        let transmitted=background(p+inside*thickness,inside)*absorb+base*(1.0-exp(-thickness*2.2))*diffuse*.65;
+        col=mix(col,mix(transmitted,reflectedLight,fresnel),u.optics.y);
+      }
     }
     col *= .85 + .15*smoothstep(-1.3,.1,p.y);
     if(u.settings.x<.5 && (u.a.w==3.0 || u.a.w==4.0)){

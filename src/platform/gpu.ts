@@ -31,6 +31,12 @@ export type RenderSettings = {
   light: number;
   time?: number;
   slimeIdle?: boolean;
+  surface?: {
+    color: readonly [number, number, number];
+    roughness: number;
+    metalness: number;
+    transmission: number;
+  };
 };
 export interface RenderTarget {
   width: number;
@@ -55,7 +61,7 @@ export class FluidGPU {
   private density: GPUComputePipeline;
   private volume: GPUComputePipeline;
   private render: GPURenderPipeline;
-  private params = new Float32Array(36);
+  private params = new Float32Array(44);
   count = 0;
   brush: Brush = {
     point: [0, 0, 0],
@@ -92,7 +98,7 @@ export class FluidGPU {
     this.buffers = [buffer(4096 * 32, usage), buffer(4096 * 32, usage)];
     this.elasticRest = buffer(4096 * 32, usage);
     this.uniform = buffer(
-      144,
+      176,
       GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     );
     this.heads = buffer(
@@ -335,6 +341,22 @@ export class FluidGPU {
         output?.height ?? this.target.height,
       ],
       32,
+    );
+    p.set(
+      [
+        ...(settings.surface?.color ?? [0, 0, 0]),
+        settings.surface?.roughness ?? 0,
+      ],
+      36,
+    );
+    p.set(
+      [
+        settings.surface?.metalness ?? 0,
+        settings.surface?.transmission ?? 0,
+        settings.surface ? 1 : 0,
+        0,
+      ],
+      40,
     );
     this.device.queue.writeBuffer(this.uniform, 0, p);
     const encoder = this.device.createCommandEncoder();

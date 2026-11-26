@@ -49,3 +49,19 @@ The enabled idle-motion regression advances past initial settling, then requires
 both bounded particle movement and visible pixel changes over another two
 seconds with an unchanged camera. This catches the former settles-then-static
 behavior while limiting exaggerated displacement.
+
+# Material playground work in progress
+
+`tests/soft-materials.test.ts` checks deterministic initialization/reset,
+interaction-driven particle changes, bounded stepping and invalid numeric input.
+`tests/material-renderer.test.ts` runs the production shader paths on native
+WebGPU and captures ignored PNGs under `artifacts/materials/`. It exercises
+connected volumes, opaque grains, translucent bubble/vapor rendering and indexed
+triangles, and rejects GPU validation errors. This checks real rendered pixels;
+it does not prove the interactive browser composition or its performance.
+
+Browser pointer capture, fullscreen entry, responsive overlay layout and physical
+monitor layout have not yet been verified for the experimental route. These
+need a browser QA pass once the remaining material engines are integrated.
+No DOM text snapshots are added: they would mirror markup without checking the
+visual or physical behavior the project is intended to demonstrate.

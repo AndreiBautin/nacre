@@ -45,3 +45,11 @@ weight. Pause holds the shape; frozen regions stay pinned. Pulling updates
 the elastic resting shape, so edits do not snap back. The camera stays put.
 Gentle local stirring keeps small regions slowly moving after settling;
 the whole sculpture does not pulse or rotate. Reduced motion disables automatic playback.
+
+# Material playground preview
+
+The ten-material redesign is in progress. Start the app with the existing
+`start-app.bat`, then visit `http://127.0.0.1:4386/?playground=1` for the experimental
+fullscreen stage. Three material engines are integrated locally so far; the
+remaining scenes are being built in isolated worker checkouts. The regular URL
+still opens the saved sculpture editor. This preview has not been deployed.

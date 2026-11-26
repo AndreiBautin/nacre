@@ -1,0 +1,236 @@
+.playground {
+  position: fixed;
+  inset: 0;
+  background: #070b13;
+  color: #dbe3ef;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+}
+.playground * {
+  box-sizing: border-box;
+}
+.playground canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.playground canvas:active {
+  cursor: grabbing;
+}
+.playground button,
+.playground a {
+  -webkit-tap-highlight-color: transparent;
+}
+.playground button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.playground-header {
+  position: absolute;
+  left: 36px;
+  top: 30px;
+  pointer-events: none;
+}
+.playground-brand {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.29em;
+  text-decoration: none;
+  color: #e4eaf4;
+  pointer-events: auto;
+}
+.playground-edition {
+  margin-top: 9px;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: #738094;
+}
+.playground-actions {
+  position: absolute;
+  right: 30px;
+  top: 24px;
+  display: flex;
+  gap: 8px;
+}
+.playground-actions button {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #a8c0e01a;
+  background: #10172580;
+  backdrop-filter: blur(16px);
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+.playground-actions button:hover {
+  background: #23304499;
+  border-color: #a8c0e04d;
+}
+.playground-caption {
+  position: absolute;
+  bottom: 132px;
+  left: 38px;
+  pointer-events: none;
+}
+.playground-caption h1 {
+  font-size: clamp(28px, 4.8vw, 56px);
+  font-weight: 450;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  margin: 0 0 12px;
+  color: #dce6f2;
+}
+.playground-caption p {
+  font-size: 12px;
+  letter-spacing: 0.025em;
+  color: #8392a9;
+  margin: 0;
+}
+.material-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 38px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 60px);
+  display: flex;
+  gap: 5px;
+  padding: 7px;
+  border: 1px solid #a8c0e022;
+  border-radius: 22px;
+  background: #0a111bc4;
+  backdrop-filter: blur(24px);
+  box-shadow: 0 14px 50px #0004;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.material-dock button {
+  flex: none;
+  position: relative;
+  width: 64px;
+  height: 58px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+.material-dock button:hover {
+  background: #d4e8ff0a;
+}
+.material-dock button[aria-pressed='true'] {
+  background: #d4e8ff0d;
+  border-color: #a8c0e035;
+}
+.material-dock i {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 27%,
+    #fff9 0%,
+    var(--swatch) 29%,
+    color-mix(in srgb, var(--swatch), #060b14 70%) 85%
+  );
+  box-shadow:
+    inset -2px -3px 9px #0005,
+    0 3px 9px #0005;
+}
+.material-dock button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--swatch);
+}
+.playground-status {
+  position: absolute;
+  right: 35px;
+  bottom: 135px;
+  text-align: right;
+  font:
+    9px/1.8 ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+  color: #64748a;
+  pointer-events: none;
+}
+.playground-help {
+  position: absolute;
+  right: 36px;
+  bottom: 20px;
+  color: #61728a;
+  font-size: 10px;
+  text-decoration: none;
+}
+.playground-help:hover {
+  color: #dbe3ef;
+}
+.playground-error {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 400px;
+  padding: 24px;
+  border: 1px solid #8a9dbb40;
+  border-radius: 18px;
+  background: #101725f0;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+.playground-error[hidden] {
+  display: none;
+}
+.playground button:focus-visible,
+.playground a:focus-visible {
+  outline: 2px solid #b5d7ff;
+  outline-offset: 4px;
+}
+@media (max-width: 650px) {
+  .playground-header {
+    left: 22px;
+    top: 23px;
+  }
+  .playground-actions {
+    right: 18px;
+    top: 18px;
+  }
+  .playground-caption {
+    left: 24px;
+    bottom: 122px;
+  }
+  .playground-caption h1 {
+    font-size: 32px;
+  }
+  .playground-status {
+    right: 22px;
+    bottom: 126px;
+  }
+  .material-dock {
+    bottom: 34px;
+    max-width: calc(100% - 36px);
+  }
+  .material-dock button {
+    width: 49px;
+    height: 51px;
+  }
+  .playground-help {
+    right: 23px;
+    bottom: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playground * {
+    transition: none !important;
+  }
+}

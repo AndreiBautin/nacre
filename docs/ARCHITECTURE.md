@@ -1,5 +1,30 @@
 # Architecture
 
+## Material playground integration
+
+The ten-material redesign is being integrated behind `?playground=1`; the
+existing sculpture editor remains the default until all scenes are reviewed.
+`src/main.ts` selects `src/ui/playground.ts`, whose fullscreen stage selects an
+engine from `src/application/materials.ts`. A pointer down establishes a picking
+plane from actual particles. Start/end edges are queued across animation frames,
+so a fast click cannot lose a fracture or grab event. Drag deltas and bounded
+frame time enter a `MaterialEngine.step` call; the engine exposes stable packed
+buffers through `src/core/materials/types.ts`.
+
+`src/platform/material-renderer.ts` uploads those buffers. Connected volumes use
+the density reconstruction in `gpu.ts` and the custom surface branch of
+`shaders.ts`. The original editor's shader settings remain unchanged when no
+custom surface is supplied. Individual grains/bubbles/vapor use sphere or soft
+billboards in `material-shaders.ts`; cloth/fragment geometry uses actual indexed
+triangles. The camera moves only on right-drag or scroll. Hidden tabs stop GPU
+work; reduced-motion starts paused and can be overridden by an explicit Play.
+
+At this milestone only Slime, Clay, and Liquid Metal are in the registry. Worker
+checkouts own the remaining seven engines; they must be reviewed before adding
+them here. The experimental route does not touch IndexedDB, migrate saved
+projects, or change existing sculpture snapshots. The archive link opens the
+old editor and its saved projects.
+
 Core rules hold versioned project schemas, anchored particle invariants, and
 history. Application commands connect those rules to platform GPU, file, and
 storage adapters. UI dispatches commands; adapters do not import the UI.

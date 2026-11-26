@@ -1,0 +1,97 @@
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { create, globals } from 'webgpu';
+import { PNG } from 'pngjs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { MaterialRenderer } from '../src/platform/material-renderer';
+import { createSlime } from '../src/core/materials/slime';
+import { createClay } from '../src/core/materials/clay';
+import { createLiquidMetal } from '../src/core/materials/liquid-metal';
+import type { MaterialFrame } from '../src/core/materials/types';
+
+Object.assign(globalThis, globals);
+const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : []);
+let device: GPUDevice;
+let texture: GPUTexture;
+let renderer: MaterialRenderer;
+const errors: string[] = [];
+const camera = { yaw: 0.35, pitch: 0.23, distance: 6.4 };
+beforeAll(async () => {
+  const adapter = await gpu.requestAdapter();
+  if (!adapter) throw new Error('Native WebGPU required.');
+  device = await adapter.requestDevice();
+  device.addEventListener('uncapturederror', (event) =>
+    errors.push(event.error.message),
+  );
+  texture = device.createTexture({
+    size: [512, 384],
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  renderer = await MaterialRenderer.forTarget(
+    device,
+    { width: 512, height: 384, getCurrentTexture: () => texture },
+    'rgba8unorm',
+  );
+}, 30000);
+afterAll(() => device?.destroy());
+
+async function capture(
+  frame: MaterialFrame,
+  name: string,
+): Promise<Uint8Array> {
+  renderer.draw(frame, camera);
+  const read = device.createBuffer({
+    size: 512 * 384 * 4,
+    usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+  });
+  const encoder = device.createCommandEncoder();
+  encoder.copyTextureToBuffer(
+    { texture },
+    { buffer: read, bytesPerRow: 512 * 4 },
+    [512, 384],
+  );
+  device.queue.submit([encoder.finish()]);
+  await read.mapAsync(GPUMapMode.READ);
+  const pixels = new Uint8Array(read.getMappedRange()).slice();
+  read.unmap();
+  read.destroy();
+  const png = new PNG({ width: 512, height: 384 });
+  png.data = Buffer.from(pixels);
+  mkdirSync('artifacts/materials', { recursive: true });
+  writeFileSync(`artifacts/materials/${name}.png`, PNG.sync.write(png));
+  return pixels;
+}
+
+test('production paths draw volumes, opaque points, bubbles, vapor and triangles', async () => {
+  for (const factory of [createSlime, createClay, createLiquidMetal]) {
+    const engine = factory({ seed: 26, budget: 1024 });
+    for (let i = 0; i < 90; i++) engine.step(1 / 60);
+    const pixels = await capture(engine.frame, engine.id);
+    expect(pixels.some((value, index) => index % 4 !== 3 && value > 100)).toBe(
+      true,
+    );
+  }
+  const frame: MaterialFrame = {
+    positions: new Float32Array([-0.5, -0.3, 0, 0.5, -0.3, 0, 0, 0.6, 0]),
+    colors: new Float32Array([0.3, 0.7, 0.8, 0.3, 0.7, 0.8, 0.3, 0.7, 0.8]),
+    radii: new Float32Array([0.35, 0.35, 0.35]),
+    count: 3,
+    style: 'grains',
+    roughness: 0.2,
+    metalness: 0,
+    transmission: 0,
+    opacity: 1,
+  };
+  const grains = await capture(frame, 'grains-path');
+  const bubbles = await capture({ ...frame, style: 'bubbles' }, 'bubbles-path');
+  const vapor = await capture({ ...frame, style: 'vapor' }, 'vapor-path');
+  const mesh = await capture(
+    { ...frame, style: 'surface', indices: new Uint32Array([0, 1, 2]) },
+    'mesh-path',
+  );
+  expect(grains).not.toEqual(bubbles);
+  expect(grains).not.toEqual(vapor);
+  expect(grains).not.toEqual(mesh);
+  await device.queue.onSubmittedWorkDone();
+  expect(errors).toEqual([]);
+}, 30000);
