@@ -5,11 +5,8 @@ import type {
   MaterialOptions,
 } from './types.ts';
 
-const COLS = 32;
-const ROWS = 32;
-const LAYERS = 4;
-const CELLS = COLS * ROWS;
-const COUNT = CELLS * LAYERS;
+const CAP = 4096;
+const INDEX_CAP = 8192 * 6;
 const FLOOR_Y = -1.25;
 const REST_Y = -0.55;
 const SPAN = 3.2;
@@ -36,6 +33,19 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** Largest square grid whose surface plus floor skirt fits the budget. */
+export function ferrofluidGrid(budget: number): number {
+  const cap = Math.max(0, Math.min(CAP, Math.floor(finite(budget, CAP))));
+  let cols = 0;
+  for (let n = 2; n <= 80; n += 1) {
+    const vertices = n * n + 4 * n - 4;
+    const indices = (n - 1) * (n - 1) * 6 + (4 * n - 4) * 6;
+    if (vertices > cap || indices > INDEX_CAP) break;
+    cols = n;
+  }
+  return cols;
+}
+
 interface Magnet {
   x: number;
   y: number;
@@ -45,36 +55,51 @@ interface Magnet {
 }
 
 export function createFerrofluid(options: MaterialOptions): MaterialEngine {
-  const budget = Math.max(0, Math.floor(finite(options.budget, COUNT)));
-  const count = Math.min(COUNT, budget, 4096);
+  const cols = ferrofluidGrid(options.budget);
+  const rows = cols;
+  const cells = cols * rows;
+  const skirtCount = cols >= 2 ? 4 * cols - 4 : 0;
+  const count = cells + skirtCount;
   const random = mulberry32(finite(options.seed, 1) || 1);
   const phaseA = random() * Math.PI * 2;
   const phaseB = random() * Math.PI * 2;
   const phaseC = random() * Math.PI * 2;
   const phaseD = random() * Math.PI * 2;
 
-  const cellX = new Float32Array(CELLS);
-  const cellZ = new Float32Array(CELLS);
-  const height = new Float32Array(CELLS);
-  const velocity = new Float32Array(CELLS);
-  const offsetX = new Float32Array(CELLS);
-  const offsetZ = new Float32Array(CELLS);
-  const velocityX = new Float32Array(CELLS);
-  const velocityZ = new Float32Array(CELLS);
-  const restHeight = new Float32Array(CELLS);
+  const cellX = new Float32Array(cells);
+  const cellZ = new Float32Array(cells);
+  const height = new Float32Array(cells);
+  const velocity = new Float32Array(cells);
+  const offsetX = new Float32Array(cells);
+  const offsetZ = new Float32Array(cells);
+  const velocityX = new Float32Array(cells);
+  const velocityZ = new Float32Array(cells);
+  const restHeight = new Float32Array(cells);
+  const skirtTop = new Int32Array(skirtCount);
 
-  for (let iz = 0; iz < ROWS; iz += 1) {
-    for (let ix = 0; ix < COLS; ix += 1) {
-      const cell = iz * COLS + ix;
-      cellX[cell] = -SPAN / 2 + (ix / (COLS - 1)) * SPAN;
-      cellZ[cell] = -SPAN / 2 + (iz / (ROWS - 1)) * SPAN;
+  for (let iz = 0; iz < rows; iz += 1) {
+    for (let ix = 0; ix < cols; ix += 1) {
+      const cell = iz * cols + ix;
+      cellX[cell] = -SPAN / 2 + (ix / (cols - 1)) * SPAN;
+      cellZ[cell] = -SPAN / 2 + (iz / (rows - 1)) * SPAN;
       restHeight[cell] = REST_Y + (random() - 0.5) * 0.012;
     }
   }
 
+  let skirt = 0;
+  for (let ix = 0; ix < cols; ix += 1) skirtTop[skirt++] = ix;
+  for (let iz = 1; iz < rows; iz += 1) {
+    skirtTop[skirt++] = iz * cols + (cols - 1);
+  }
+  for (let ix = cols - 2; ix >= 0; ix -= 1) {
+    skirtTop[skirt++] = (rows - 1) * cols + ix;
+  }
+  for (let iz = rows - 2; iz >= 1; iz -= 1) skirtTop[skirt++] = iz * cols;
+
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
   const radii = new Float32Array(count);
+  const indices = buildIndices(cols, rows, skirtTop);
   const magnet: Magnet = {
     x: HOME_X,
     y: HOME_Y,
@@ -88,10 +113,11 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
     colors,
     radii,
     count,
-    style: 'volume',
-    roughness: 0.22,
-    metalness: 0.88,
-    transmission: 0.04,
+    style: 'surface',
+    indices,
+    roughness: 0.16,
+    metalness: 0.78,
+    transmission: 0.03,
     opacity: 1,
   };
 
@@ -118,13 +144,28 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
     return clamp(magnet.polarity * field, -0.9, 1.6);
   }
 
+  function shade(cell: number, top: number): void {
+    const ix = cell % cols;
+    const iz = Math.floor(cell / cols);
+    const west = height[iz * cols + Math.max(0, ix - 1)] ?? top;
+    const east = height[iz * cols + Math.min(cols - 1, ix + 1)] ?? top;
+    const north = height[Math.max(0, iz - 1) * cols + ix] ?? top;
+    const south = height[Math.min(rows - 1, iz + 1) * cols + ix] ?? top;
+    const slope = Math.abs(east - west) + Math.abs(south - north);
+    const shine = clamp((top - REST_Y) * 0.5 + slope * 2.1, 0, 1);
+    colors[cell * 3] = 0.04 + shine * 0.055;
+    colors[cell * 3 + 1] = 0.05 + shine * 0.07;
+    colors[cell * 3 + 2] = 0.075 + shine * 0.11;
+    radii[cell] = 0.02;
+  }
+
   function settleInitial(): void {
     magnet.x = HOME_X;
     magnet.y = HOME_Y;
     magnet.z = HOME_Z;
     magnet.polarity = 1;
     magnet.gain = 1;
-    for (let cell = 0; cell < CELLS; cell += 1) {
+    for (let cell = 0; cell < cells; cell += 1) {
       const x = cellX[cell] ?? 0;
       const z = cellZ[cell] ?? 0;
       const rest = restHeight[cell] ?? REST_Y;
@@ -135,40 +176,29 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
       velocityX[cell] = 0;
       velocityZ[cell] = 0;
     }
-    writeParticles();
+    writeSurface();
   }
 
-  function writeParticles(): void {
-    for (let iz = 0; iz < ROWS; iz += 1) {
-      for (let ix = 0; ix < COLS; ix += 1) {
-        const cell = iz * COLS + ix;
-        const x = (cellX[cell] ?? 0) + (offsetX[cell] ?? 0);
-        const z = (cellZ[cell] ?? 0) + (offsetZ[cell] ?? 0);
-        const top = height[cell] ?? REST_Y;
-        const west = height[iz * COLS + Math.max(0, ix - 1)] ?? top;
-        const east = height[iz * COLS + Math.min(COLS - 1, ix + 1)] ?? top;
-        const north = height[Math.max(0, iz - 1) * COLS + ix] ?? top;
-        const south = height[Math.min(ROWS - 1, iz + 1) * COLS + ix] ?? top;
-        const slope = Math.abs(east - west) + Math.abs(south - north);
-        const shine = clamp((top - REST_Y) * 0.45 + slope * 1.8, 0, 1);
-        const red = 0.012 + shine * 0.07;
-        const green = 0.016 + shine * 0.15;
-        const blue = 0.024 + shine * 0.22;
-        for (let layer = 0; layer < LAYERS; layer += 1) {
-          const index = cell * LAYERS + layer;
-          if (index >= count) return;
-          const depth = (layer + 1) / LAYERS;
-          const y = FLOOR_Y + (top - FLOOR_Y) * depth;
-          positions[index * 3] = x;
-          positions[index * 3 + 1] = y;
-          positions[index * 3 + 2] = z;
-          const shade = 0.45 + 0.55 * depth;
-          colors[index * 3] = red * shade;
-          colors[index * 3 + 1] = green * shade;
-          colors[index * 3 + 2] = blue * shade;
-          radii[index] = 0.045 + depth * 0.018;
-        }
-      }
+  function writeSurface(): void {
+    for (let cell = 0; cell < cells; cell += 1) {
+      const x = (cellX[cell] ?? 0) + (offsetX[cell] ?? 0);
+      const z = (cellZ[cell] ?? 0) + (offsetZ[cell] ?? 0);
+      const top = height[cell] ?? REST_Y;
+      positions[cell * 3] = x;
+      positions[cell * 3 + 1] = top;
+      positions[cell * 3 + 2] = z;
+      shade(cell, top);
+    }
+    for (let edge = 0; edge < skirtCount; edge += 1) {
+      const topIndex = skirtTop[edge] ?? 0;
+      const vertex = cells + edge;
+      positions[vertex * 3] = positions[topIndex * 3] ?? 0;
+      positions[vertex * 3 + 1] = FLOOR_Y;
+      positions[vertex * 3 + 2] = positions[topIndex * 3 + 2] ?? 0;
+      colors[vertex * 3] = (colors[topIndex * 3] ?? 0.04) * 0.55;
+      colors[vertex * 3 + 1] = (colors[topIndex * 3 + 1] ?? 0.05) * 0.55;
+      colors[vertex * 3 + 2] = (colors[topIndex * 3 + 2] ?? 0.07) * 0.62;
+      radii[vertex] = 0.02;
     }
   }
 
@@ -176,17 +206,17 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
     const stiffness = 22;
     const damping = 7.5;
     const tension = 14;
-    for (let iz = 0; iz < ROWS; iz += 1) {
-      for (let ix = 0; ix < COLS; ix += 1) {
-        const cell = iz * COLS + ix;
+    for (let iz = 0; iz < rows; iz += 1) {
+      for (let ix = 0; ix < cols; ix += 1) {
+        const cell = iz * cols + ix;
         const x = cellX[cell] ?? 0;
         const z = cellZ[cell] ?? 0;
         const rest = restHeight[cell] ?? REST_Y;
         const h = height[cell] ?? rest;
-        const west = height[iz * COLS + Math.max(0, ix - 1)] ?? h;
-        const east = height[iz * COLS + Math.min(COLS - 1, ix + 1)] ?? h;
-        const north = height[Math.max(0, iz - 1) * COLS + ix] ?? h;
-        const south = height[Math.min(ROWS - 1, iz + 1) * COLS + ix] ?? h;
+        const west = height[iz * cols + Math.max(0, ix - 1)] ?? h;
+        const east = height[iz * cols + Math.min(cols - 1, ix + 1)] ?? h;
+        const north = height[Math.max(0, iz - 1) * cols + ix] ?? h;
+        const south = height[Math.min(rows - 1, iz + 1) * cols + ix] ?? h;
         const laplacian = (west + east + north + south) * 0.25 - h;
         const target = rest + liftAt(x, z);
         let v = velocity[cell] ?? 0;
@@ -256,14 +286,56 @@ export function createFerrofluid(options: MaterialOptions): MaterialEngine {
     id: 'ferrofluid',
     frame,
     step(dt: number, interaction?: MaterialInteraction): void {
+      if (count === 0) return;
       const stepDt = clamp(finite(dt, 0), 0, MAX_DT);
       if (stepDt === 0) return;
       followMagnet(stepDt, interaction);
       integrate(stepDt);
-      writeParticles();
+      writeSurface();
     },
     reset(): void {
+      if (count === 0) return;
       settleInitial();
     },
   };
+}
+
+function buildIndices(
+  cols: number,
+  rows: number,
+  skirtTop: Int32Array,
+): Uint32Array {
+  if (cols < 2) return new Uint32Array(0);
+  const cells = cols * rows;
+  const skirtCount = skirtTop.length;
+  const indices = new Uint32Array((cols - 1) * (rows - 1) * 6 + skirtCount * 6);
+  let write = 0;
+  for (let iz = 0; iz < rows - 1; iz += 1) {
+    for (let ix = 0; ix < cols - 1; ix += 1) {
+      const i00 = iz * cols + ix;
+      const i10 = i00 + 1;
+      const i01 = i00 + cols;
+      const i11 = i01 + 1;
+      indices[write++] = i00;
+      indices[write++] = i10;
+      indices[write++] = i11;
+      indices[write++] = i00;
+      indices[write++] = i11;
+      indices[write++] = i01;
+    }
+  }
+  for (let edge = 0; edge < skirtCount; edge += 1) {
+    const next = (edge + 1) % skirtCount;
+    const topA = skirtTop[edge] ?? 0;
+    const topB = skirtTop[next] ?? 0;
+    const floorA = cells + edge;
+    const floorB = cells + next;
+    indices[write++] = topA;
+    indices[write++] = topB;
+    indices[write++] = floorB;
+    indices[write++] = topA;
+    indices[write++] = floorB;
+    indices[write++] = floorA;
+  }
+  return indices;
 }

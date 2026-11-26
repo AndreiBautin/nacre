@@ -21,3 +21,16 @@ A primary press pops bubbles inside the radius. They shrink, drift apart, and re
 ## Limits
 
 The smoke field is a short neighbor sample plus four vortex kernels, not a full grid Navier–Stokes solve. Foam contacts use a capped hash neighborhood, so a very dense overlap resolves over several frames. Neither engine allocates scratch buffers per step. Colors are linear RGB written by the simulation. Rendering, input gestures, and the material picker stay outside these files.
+
+## Stepping cost
+
+Same host and script as the ferrofluid note: Node 24.18 on an Intel Core i5-10400F at 2.90 GHz. Smoke never allocates more than 1536 wisps, and foam never more than 480 bubbles, so a 4096 budget does not add points.
+
+| Engine | Budget asked | Points used | ms / step |
+| ------ | ------------ | ----------- | --------- |
+| Smoke  | 2048         | 1536        | 1.32      |
+| Smoke  | 4096         | 1536        | 1.46      |
+| Foam   | 2048         | 480         | 0.53      |
+| Foam   | 4096         | 480         | 0.41      |
+
+Those caps are the safe mobile budgets. Both stay near or under 1.5 ms on this desktop core. The limits are the neighbor walks, not the requested budget. The run is one CPU thread and does not include the host drawing vapor or bubbles.

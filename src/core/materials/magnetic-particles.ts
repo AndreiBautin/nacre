@@ -10,7 +10,7 @@ const FLOOR_Y = -1.25;
 const HALF = 2.35;
 const TOP_Y = 2.15;
 const MAX_DT = 1 / 30;
-const CELL = 0.2;
+const CELL = 0.26;
 const GRID = 24;
 const ORIGIN = -2.5;
 const HEADS = GRID * GRID * GRID;
@@ -142,13 +142,13 @@ export function createMagneticParticles(
     let bestS = -1;
     let secondJ = -1;
     let secondS = -1;
-    for (let oz = -2; oz <= 2; oz += 1) {
+    for (let oz = -1; oz <= 1; oz += 1) {
       const gz = iz + oz;
       if (gz < 0 || gz >= GRID) continue;
-      for (let oy = -2; oy <= 2; oy += 1) {
+      for (let oy = -1; oy <= 1; oy += 1) {
         const gy = iy + oy;
         if (gy < 0 || gy >= GRID) continue;
-        for (let ox = -2; ox <= 2; ox += 1) {
+        for (let ox = -1; ox <= 1; ox += 1) {
           const gx = ix + ox;
           if (gx < 0 || gx >= GRID) continue;
           let j = head[gx + GRID * (gy + GRID * gz)] ?? -1;
@@ -294,13 +294,13 @@ export function createMagneticParticles(
       const iz = clamp(Math.floor((z - ORIGIN) / CELL), 0, GRID - 1);
       let best = LINK * LINK;
       let bestJ = -1;
-      for (let oz = -2; oz <= 2; oz += 1) {
+      for (let oz = -1; oz <= 1; oz += 1) {
         const gz = iz + oz;
         if (gz < 0 || gz >= GRID) continue;
-        for (let oy = -2; oy <= 2; oy += 1) {
+        for (let oy = -1; oy <= 1; oy += 1) {
           const gy = iy + oy;
           if (gy < 0 || gy >= GRID) continue;
-          for (let ox = -2; ox <= 2; ox += 1) {
+          for (let ox = -1; ox <= 1; ox += 1) {
             const gx = ix + ox;
             if (gx < 0 || gx >= GRID) continue;
             let j = head[gx + GRID * (gy + GRID * gz)] ?? -1;

@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { createFerrofluid } from '../src/core/materials/ferrofluid.ts';
+import {
+  createFerrofluid,
+  ferrofluidGrid,
+} from '../src/core/materials/ferrofluid.ts';
 import type { MaterialInteraction } from '../src/core/materials/types.ts';
 
 function snapshot(engine: ReturnType<typeof createFerrofluid>): Float32Array {
@@ -11,7 +14,11 @@ test('identical seeds stay identical and keep one buffer', () => {
   const b = createFerrofluid({ seed: 11, budget: 8000 });
   const positions = a.frame.positions;
   expect(a.frame.count).toBeLessThanOrEqual(4096);
-  expect(a.frame.style).toBe('volume');
+  expect(a.frame.style).toBe('surface');
+  expect(a.frame.indices?.length).toBeGreaterThan(0);
+  expect(a.frame.roughness).toBeLessThan(0.28);
+  expect(a.frame.metalness).toBeGreaterThan(0.6);
+  expect(a.frame.metalness).toBeLessThan(0.9);
   expect(a.frame.positions.length).toBe(a.frame.count * 3);
   expect(Array.from(a.frame.positions)).toEqual(Array.from(b.frame.positions));
   const raised = maxHeight(a);
@@ -98,6 +105,51 @@ test('a magnet moves nearby particles and reset restores the seed', () => {
     Array.from(fresh.frame.positions),
   );
   expect(engine.frame.positions).toBe(after);
+});
+
+test('1024 and 2048 budgets cover the full pool in x and z', () => {
+  for (const budget of [1024, 2048]) {
+    const engine = createFerrofluid({ seed: 3, budget });
+    const { positions, count, indices, colors } = engine.frame;
+    const cols = ferrofluidGrid(budget);
+    expect(cols).toBeGreaterThanOrEqual(30);
+    expect(count).toBe(cols * cols + 4 * cols - 4);
+    expect(count).toBeLessThanOrEqual(budget);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    let darkest = Infinity;
+    let brightest = 0;
+    for (let i = 0; i < count; i += 1) {
+      const x = positions[i * 3] ?? 0;
+      const z = positions[i * 3 + 2] ?? 0;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+      const red = colors[i * 3] ?? 0;
+      const green = colors[i * 3 + 1] ?? 0;
+      const blue = colors[i * 3 + 2] ?? 0;
+      darkest = Math.min(darkest, red, green, blue);
+      brightest = Math.max(brightest, red, green, blue);
+    }
+    expect(maxX - minX).toBeGreaterThan(3.15);
+    expect(maxZ - minZ).toBeGreaterThan(3.15);
+    expect(minX).toBeLessThan(-1.5);
+    expect(maxX).toBeGreaterThan(1.5);
+    expect(minZ).toBeLessThan(-1.5);
+    expect(maxZ).toBeGreaterThan(1.5);
+    expect(indices).toBeDefined();
+    expect((indices?.length ?? 0) > (cols - 1) * (cols - 1) * 6).toBe(true);
+    for (const index of indices ?? []) expect(index).toBeLessThan(count);
+    expect(brightest).toBeGreaterThan(0.08);
+    expect(brightest).toBeLessThan(0.25);
+    expect(darkest).toBeGreaterThan(0.015);
+    const before = indices;
+    engine.step(1 / 60);
+    expect(engine.frame.indices).toBe(before);
+  }
 });
 
 function maxHeight(engine: ReturnType<typeof createFerrofluid>): number {
