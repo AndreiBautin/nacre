@@ -167,7 +167,7 @@ struct Vertex { @builtin(position) position: vec4f, @location(0) uv: vec2f }
 }
 fn density(p: vec3f) -> f32 { return textureSampleLevel(volume, samp, (p + 3.0) / 6.0, 0).x; }
 fn normalAt(p:vec3f)->vec3f {
-  let e=.035;
+  let e=select(.035,.05,u.optics.z>.5);
   let gradient=vec3f(density(p-vec3f(e,0,0))-density(p+vec3f(e,0,0)),density(p-vec3f(0,e,0))-density(p+vec3f(0,e,0)),density(p-vec3f(0,0,e))-density(p+vec3f(0,0,e)));
   return gradient/max(length(gradient),.00001);
 }

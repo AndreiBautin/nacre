@@ -71,12 +71,12 @@
 }
 .playground-caption {
   position: absolute;
-  bottom: 132px;
+  top: 127px;
   left: 38px;
   pointer-events: none;
 }
 .playground-caption h1 {
-  font-size: clamp(28px, 4.8vw, 56px);
+  font-size: clamp(28px, 3.2vw, 44px);
   font-weight: 450;
   letter-spacing: -0.045em;
   line-height: 1;
@@ -207,7 +207,7 @@
   }
   .playground-caption {
     left: 24px;
-    bottom: 122px;
+    top: 115px;
   }
   .playground-caption h1 {
     font-size: 32px;

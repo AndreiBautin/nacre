@@ -33,7 +33,12 @@ export const SCULPTURE_PRESETS = [
 export const PRESETS = [...SCULPTURE_PRESETS, ...LEGACY_PRESETS] as const;
 export type Preset = (typeof PRESETS)[number];
 export type Tool = 'pull' | 'divide' | 'freeze' | 'thaw' | 'orbit';
-export type Camera = { yaw: number; pitch: number; distance: number };
+export type Camera = {
+  yaw: number;
+  pitch: number;
+  distance: number;
+  targetY?: number;
+};
 export type Snapshot = {
   version: 1;
   id: string;

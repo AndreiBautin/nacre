@@ -14,7 +14,7 @@ let device: GPUDevice;
 let texture: GPUTexture;
 let renderer: MaterialRenderer;
 const errors: string[] = [];
-const camera = { yaw: 0.35, pitch: 0.23, distance: 6.4 };
+const camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
 beforeAll(async () => {
   const adapter = await gpu.requestAdapter();
   if (!adapter) throw new Error('Native WebGPU required.');

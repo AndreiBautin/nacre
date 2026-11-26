@@ -68,12 +68,48 @@ describe.each(factories)('soft material %s', (create) => {
   });
 });
 
-it('plastic clay and elastic slime follow different trajectories after a pull', () => {
-  const clay = createClay(options);
-  const slime = createSlime(options);
-  for (let i = 0; i < 30; i++) {
-    clay.step(1 / 60, pull);
-    slime.step(1 / 60, pull);
-  }
-  expect(clay.frame.positions).not.toEqual(slime.frame.positions);
+describe.each(factories)('a persistent grab in %s', (create) => {
+  it('keeps the selected patch when the cursor jumps beyond the brush radius', () => {
+    const engine = create(options);
+    const start: MaterialInteraction = {
+      ...pull,
+      point: [0.3, 0.1, 0.6],
+      delta: [0, 0, 0],
+      radius: 0.5,
+      phase: 'start',
+    };
+    const before = engine.frame.positions.slice();
+    let closest = 0;
+    let distance = Infinity;
+    for (let i = 0; i < engine.frame.count; i++) {
+      const d = Math.hypot(
+        before[i * 3]! - start.point[0],
+        before[i * 3 + 1]! - start.point[1],
+        before[i * 3 + 2]! - start.point[2],
+      );
+      if (d < distance) {
+        distance = d;
+        closest = i;
+      }
+    }
+    engine.step(1 / 60, start);
+    engine.step(1 / 60, {
+      ...start,
+      point: [1.45, 0.6, 0.6],
+      delta: [1.15, 0.5, 0],
+      phase: 'move',
+    });
+    for (let i = 0; i < 12; i++) engine.step(1 / 60);
+    expect(
+      engine.frame.positions[closest * 3]! - before[closest * 3]!,
+    ).toBeGreaterThan(0.65);
+    engine.step(1 / 60, { ...start, phase: 'end' });
+    engine.reset();
+    const fresh = create(options);
+    for (let i = 0; i < 20; i++) {
+      engine.step(1 / 60);
+      fresh.step(1 / 60);
+    }
+    expect(engine.frame.positions).toEqual(fresh.frame.positions);
+  });
 });

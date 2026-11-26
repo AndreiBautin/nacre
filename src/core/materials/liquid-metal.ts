@@ -20,6 +20,10 @@ export function createLiquidMetal(options: MaterialOptions): MaterialEngine {
   const initial = new Float32Array(count * 3);
   const velocity = new Float32Array(count * 3);
   const forces = new Float32Array(count * 3);
+  const grabWeights = new Float32Array(count);
+  const grabOffsets = new Float32Array(count * 3);
+  const grabTarget = new Float32Array(3);
+  let grabbed = false;
   const colors = new Float32Array(count * 3);
   const spacing = 1.5 / Math.cbrt(count / 3);
   const support = spacing * 2.2;
@@ -53,61 +57,74 @@ export function createLiquidMetal(options: MaterialOptions): MaterialEngine {
     transmission: 0,
     opacity: 1,
   };
-  const cells = new Map<string, number[]>();
-  const cellKey = (x: number, y: number, z: number): string => `${x},${y},${z}`;
+  const inverseSupport = 1 / support;
+  const inverseSpacing = 1 / spacing;
+  const supportSquared = support * support;
+  const dimension = Math.ceil(6 / support) + 3;
+  const planeSize = dimension * dimension;
+  const heads = new Int32Array(dimension ** 3);
+  const links = new Int32Array(count);
+  const cells = new Int32Array(count * 3);
   function integrate(dt: number, input?: MaterialInteraction): void {
-    cells.clear();
+    heads.fill(-1);
     forces.fill(0);
     for (let i = 0; i < count; i++) {
       const k = i * 3;
-      const key = cellKey(
-        Math.floor(positions[k]! / support),
-        Math.floor(positions[k + 1]! / support),
-        Math.floor(positions[k + 2]! / support),
-      );
-      const list = cells.get(key);
-      if (list) list.push(i);
-      else cells.set(key, [i]);
+      const x = Math.floor((positions[k]! + 3) * inverseSupport) + 1;
+      const y = Math.floor((positions[k + 1]! + 3) * inverseSupport) + 1;
+      const z = Math.floor((positions[k + 2]! + 3) * inverseSupport) + 1;
+      cells[k] = x;
+      cells[k + 1] = y;
+      cells[k + 2] = z;
+      const key = x + y * dimension + z * planeSize;
+      links[i] = heads[key]!;
+      heads[key] = i;
       forces[k + 1] = -2.8;
     }
     for (let i = 0; i < count; i++) {
       const a = i * 3;
-      const cx = Math.floor(positions[a]! / support);
-      const cy = Math.floor(positions[a + 1]! / support);
-      const cz = Math.floor(positions[a + 2]! / support);
+      const cx = cells[a]!;
+      const cy = cells[a + 1]!;
+      const cz = cells[a + 2]!;
       let visited = 0;
-      for (let dz = -1; dz <= 1; dz++) {
+      neighbors: for (let dz = -1; dz <= 1; dz++) {
         for (let dy = -1; dy <= 1; dy++) {
           for (let dx = -1; dx <= 1; dx++) {
-            const near = cells.get(cellKey(cx + dx, cy + dy, cz + dz));
-            if (!near) continue;
-            for (const j of near) {
-              if (j <= i || visited >= 96) continue;
+            const key = cx + dx + (cy + dy) * dimension + (cz + dz) * planeSize;
+            for (let j = heads[key]!; j >= 0; j = links[j]!) {
+              if (j <= i) continue;
               const b = j * 3;
               const rx = positions[b]! - positions[a]!;
               const ry = positions[b + 1]! - positions[a + 1]!;
               const rz = positions[b + 2]! - positions[a + 2]!;
-              const distance = Math.hypot(rx, ry, rz);
-              if (distance > support || distance < 1e-6) continue;
+              const squared = rx * rx + ry * ry + rz * rz;
+              if (squared > supportSquared || squared < 1e-12) continue;
+              const distance = Math.sqrt(squared);
               visited++;
-              const q = distance / spacing;
+              const q = distance * inverseSpacing;
               const magnitude =
-                q < 0.85 ? -(0.85 - q) * 38 : (1 - distance / support) * 3;
+                q < 0.85
+                  ? -(0.85 - q) * 38
+                  : (1 - distance * inverseSupport) * 3;
               const force = magnitude / distance;
-              const viscosity = 0.22 * (1 - distance / support);
-              for (let axis = 0; axis < 3; axis++) {
-                const direction = positions[b + axis]! - positions[a + axis]!;
-                const f =
-                  direction * force +
-                  (velocity[b + axis]! - velocity[a + axis]!) * viscosity;
-                forces[a + axis] = forces[a + axis]! + f;
-                forces[b + axis] = forces[b + axis]! - f;
-              }
+              const viscosity = 0.22 * (1 - distance * inverseSupport);
+              const fx = rx * force + (velocity[b]! - velocity[a]!) * viscosity;
+              const fy =
+                ry * force + (velocity[b + 1]! - velocity[a + 1]!) * viscosity;
+              const fz =
+                rz * force + (velocity[b + 2]! - velocity[a + 2]!) * viscosity;
+              forces[a] = forces[a]! + fx;
+              forces[b] = forces[b]! - fx;
+              forces[a + 1] = forces[a + 1]! + fy;
+              forces[b + 1] = forces[b + 1]! - fy;
+              forces[a + 2] = forces[a + 2]! + fz;
+              forces[b + 2] = forces[b + 2]! - fz;
+              if (visited >= 96) break neighbors;
             }
           }
         }
       }
-      if (input && input.phase !== 'end') {
+      if (input && input.phase !== 'end' && !grabbed) {
         const w =
           brushWeight(
             positions[a]!,
@@ -126,19 +143,26 @@ export function createLiquidMetal(options: MaterialOptions): MaterialEngine {
         }
       }
     }
+    const decay = Math.exp(-1.5 * dt);
     for (let i = 0; i < count; i++) {
       for (let axis = 0; axis < 3; axis++) {
         const k = i * 3 + axis;
-        velocity[k] = clamp(
-          (velocity[k]! + forces[k]! * dt) * Math.exp(-1.5 * dt),
-          -5,
-          5,
-        );
+        velocity[k] = clamp((velocity[k]! + forces[k]! * dt) * decay, -5, 5);
         const minimum = axis === 1 ? -1.25 : -2.3;
         const maximum = axis === 1 ? 2.5 : 2.3;
         const next = finite(positions[k]! + velocity[k]! * dt);
         positions[k] = clamp(next, minimum, maximum);
         if (next < minimum || next > maximum) velocity[k] *= -0.12;
+        if (grabbed && grabWeights[i]! > 0) {
+          const destination = clamp(
+            grabTarget[axis]! + grabOffsets[k]!,
+            minimum,
+            maximum,
+          );
+          positions[k] =
+            positions[k]! +
+            (destination - positions[k]!) * grabWeights[i]! * 0.5;
+        }
       }
     }
   }
@@ -148,12 +172,42 @@ export function createLiquidMetal(options: MaterialOptions): MaterialEngine {
     reset() {
       positions.set(initial);
       velocity.fill(0);
+      grabWeights.fill(0);
+      grabbed = false;
     },
     step(dt, input) {
       const bounded = timestep(dt);
       if (!bounded) return;
-      integrate(bounded / 2, input);
-      integrate(bounded / 2);
+      if (input) {
+        if (input.phase === 'end' || input.mode !== 'primary') {
+          grabbed = false;
+          grabWeights.fill(0);
+        } else {
+          for (let axis = 0; axis < 3; axis++)
+            grabTarget[axis] = clamp(finite(input.point[axis]!), -2.2, 2.2);
+          if (input.phase === 'start') {
+            grabbed = true;
+            for (let i = 0; i < count; i++) {
+              const k = i * 3;
+              grabWeights[i] = Math.sqrt(
+                brushWeight(
+                  positions[k]!,
+                  positions[k + 1]!,
+                  positions[k + 2]!,
+                  input,
+                ),
+              );
+              for (let axis = 0; axis < 3; axis++)
+                grabOffsets[k + axis] =
+                  positions[k + axis]! - grabTarget[axis]!;
+            }
+          }
+        }
+      }
+      // The bounded force solver needs a second substep only on slower frames.
+      const steps = bounded > 1 / 50 ? 2 : 1;
+      integrate(bounded / steps, input);
+      if (steps === 2) integrate(bounded / steps);
     },
   };
 }

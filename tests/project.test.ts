@@ -23,6 +23,24 @@ import {
 } from '../src/platform/storage';
 import { IDBFactory } from 'fake-indexeddb';
 
+test('an explicit material-stage look target shifts the eye without changing its viewing basis', () => {
+  const camera = { yaw: 0.35, pitch: 0.23, distance: 6.4 };
+  const original = cameraBasis(camera);
+  const shifted = cameraBasis({ ...camera, targetY: -0.5 });
+  expect(shifted.forward).toEqual(original.forward);
+  expect(shifted.right).toEqual(original.right);
+  expect(shifted.up).toEqual(original.up);
+  expect(shifted.eye).toEqual([
+    original.eye[0],
+    original.eye[1] - 0.5,
+    original.eye[2],
+  ]);
+  const ray = pointerRay({ ...camera, targetY: -0.5 }, 0, 0, 1);
+  expect(ray.origin[0] + ray.direction[0] * camera.distance).toBeCloseTo(0);
+  expect(ray.origin[1] + ray.direction[1] * camera.distance).toBeCloseTo(-0.5);
+  expect(ray.origin[2] + ray.direction[2] * camera.distance).toBeCloseTo(0);
+});
+
 import {
   createSculptureConcept,
   SCULPTURE_CONCEPTS,

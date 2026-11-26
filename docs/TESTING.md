@@ -65,3 +65,12 @@ monitor layout have not yet been verified for the experimental route. These
 need a browser QA pass once the remaining material engines are integrated.
 No DOM text snapshots are added: they would mirror markup without checking the
 visual or physical behavior the project is intended to demonstrate.
+
+The first browser pass confirmed the local stage loads fullscreen and renders
+gel at approximately 60 FPS on the desktop. It exposed fast drags leaving the
+brush, which is now covered by persistent-grab regression tests for gel, clay and
+metal; gel's actual deformation was subsequently observed in Chrome. Clay,
+metal, new worker scenes, reset/pause controls and responsive layout still need
+their final browser QA. `node scripts/benchmark-materials.mjs` measures CPU solver
+cost separately from rendering and records the current environment; timing is
+not asserted in CI because desktop/GPU contention would make it unreliable.

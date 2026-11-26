@@ -35,9 +35,13 @@ let paused = reduced.matches;
 let healthy = true;
 let scene = materialScenes[0]!;
 let engine = scene.create({ seed: 26, budget: 2048 });
-const camera: Camera = { yaw: 0.35, pitch: 0.23, distance: 6.4 };
+const camera: Camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
 let interaction: MaterialInteraction | undefined;
 const pendingEdges: MaterialInteraction[] = [];
+function enqueueEdge(input: MaterialInteraction): void {
+  if (pendingEdges.length >= 16) pendingEdges.shift();
+  pendingEdges.push(input);
+}
 let dragging = false;
 let orbiting = false;
 let lastX = 0;
@@ -173,7 +177,7 @@ canvas.addEventListener('pointerdown', (event) => {
     mode: event.shiftKey ? 'secondary' : 'primary',
     phase: 'start',
   };
-  pendingEdges.push(interaction);
+  enqueueEdge(interaction);
 });
 canvas.addEventListener('pointermove', (event) => {
   if (orbiting) {
@@ -208,14 +212,14 @@ function release(event: PointerEvent): void {
     canvas.releasePointerCapture(event.pointerId);
   if (interaction)
     interaction = { ...interaction, delta: [0, 0, 0], phase: 'end' };
-  if (interaction) pendingEdges.push(interaction);
+  if (interaction) enqueueEdge(interaction);
 }
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('lostpointercapture', () => {
   if (dragging && interaction) {
     interaction = { ...interaction, delta: [0, 0, 0], phase: 'end' };
-    pendingEdges.push(interaction);
+    enqueueEdge(interaction);
   }
   dragging = false;
   orbiting = false;
@@ -232,6 +236,12 @@ canvas.addEventListener(
   { passive: false },
 );
 window.addEventListener('keydown', (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  if (/^[0-9]$/.test(event.key)) {
+    const index = event.key === '0' ? 9 : Number(event.key) - 1;
+    const next = materialScenes[index];
+    if (next) select(next.id);
+  }
   if (event.code === 'Space' && !(event.target instanceof HTMLButtonElement)) {
     event.preventDefault();
     paused = !paused;
@@ -241,6 +251,12 @@ window.addEventListener('keydown', (event) => {
     engine.reset();
     interaction = undefined;
     pendingEdges.length = 0;
+  }
+});
+canvas.addEventListener('pointerleave', () => {
+  if (!dragging && scene.hover && interaction) {
+    interaction = { ...interaction, phase: 'end', delta: [0, 0, 0] };
+    enqueueEdge(interaction);
   }
 });
 reduced.addEventListener('change', () => {

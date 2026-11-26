@@ -26,12 +26,13 @@ export function cameraBasis(camera: Camera): {
   right: Vec3;
   up: Vec3;
 } {
-  const eye: Vec3 = [
+  const offset: Vec3 = [
     Math.sin(camera.yaw) * Math.cos(camera.pitch) * camera.distance,
     Math.sin(camera.pitch) * camera.distance,
     Math.cos(camera.yaw) * Math.cos(camera.pitch) * camera.distance,
   ];
-  const forward = normalize(scale(eye, -1));
+  const eye: Vec3 = [offset[0], offset[1] + (camera.targetY ?? 0), offset[2]];
+  const forward = normalize(scale(offset, -1));
   const right: Vec3 = [Math.cos(camera.yaw), 0, -Math.sin(camera.yaw)];
   const up: Vec3 = [
     -Math.sin(camera.yaw) * Math.sin(camera.pitch),
