@@ -5,6 +5,7 @@ import { createFerrofluid } from '../core/materials/ferrofluid';
 import { createMagneticParticles } from '../core/materials/magnetic-particles';
 import { createSmoke } from '../core/materials/smoke';
 import { createFoam } from '../core/materials/foam';
+import { createSilk } from '../core/materials/silk';
 import type {
   MaterialEngine,
   MaterialId,
@@ -77,5 +78,13 @@ export const materialScenes: readonly [MaterialScene, ...MaterialScene[]] = [
     hint: 'Pop a bubble · Shift to inflate',
     hover: false,
     create: createFoam,
+  },
+  {
+    id: 'silk',
+    name: 'SILK',
+    color: '#b9ade8',
+    hint: 'Lift a fold · Shift for a gust',
+    hover: false,
+    create: createSilk,
   },
 ];

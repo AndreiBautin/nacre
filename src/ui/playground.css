@@ -118,8 +118,8 @@
 .material-dock button {
   flex: none;
   position: relative;
-  width: 64px;
-  height: 58px;
+  width: 78px;
+  height: 76px;
   border: 1px solid transparent;
   border-radius: 16px;
   background: transparent;
@@ -136,20 +136,22 @@
   background: #d4e8ff0d;
   border-color: #a8c0e035;
 }
-.material-dock i {
+.material-dock img {
   display: block;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 32% 27%,
-    #fff9 0%,
-    var(--swatch) 29%,
-    color-mix(in srgb, var(--swatch), #060b14 70%) 85%
-  );
-  box-shadow:
-    inset -2px -3px 9px #0005,
-    0 3px 9px #0005;
+  width: 68px;
+  height: 51px;
+  border-radius: 10px;
+  object-fit: cover;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.material-dock span {
+  align-self: start;
+  font-size: 7px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  color: #a9b8cb;
+  pointer-events: none;
 }
 .material-dock button[aria-pressed='true']::after {
   content: '';
@@ -239,8 +241,12 @@
     max-width: calc(100% - 36px);
   }
   .material-dock button {
-    width: 49px;
-    height: 51px;
+    width: 65px;
+    height: 67px;
+  }
+  .material-dock img {
+    width: 56px;
+    height: 42px;
   }
   .playground-help {
     right: 23px;

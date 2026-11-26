@@ -15,7 +15,7 @@ root.innerHTML = `<main class="playground" aria-label="NACRE material playground
   <header class="playground-header"><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
-  <nav class="material-dock" aria-label="Materials">${materialScenes.map((scene) => `<button data-material="${scene.id}" aria-label="${scene.name}" title="${scene.name}" aria-pressed="false" style="--swatch:${scene.color}"><i aria-hidden="true"></i></button>`).join('')}</nav>
+  <nav class="material-dock" aria-label="Materials">${materialScenes.map((scene, index) => `<button data-material="${scene.id}" aria-label="${scene.name}" title="${scene.name} (${(index + 1) % 10})" aria-pressed="false" style="--swatch:${scene.color}"><img src="/materials/${scene.id}.png" alt="" width="72" height="54" draggable="false"><span>${scene.id === 'magnetic-particles' ? 'MAGNETIC' : scene.id === 'liquid-metal' ? 'METAL' : scene.name}</span></button>`).join('')}</nav>
   <div class="playground-status" id="material-status" role="status">CONNECTING TO GPU</div>
   <a class="playground-help" href="./?studio=legacy">SCULPTURE ARCHIVE ↗</a>
   <div class="playground-error" id="material-error" role="alert" hidden></div>
@@ -90,7 +90,7 @@ function select(id: string): void {
     yaw: 0.35,
     pitch: 0.23,
     distance: scene.id === 'smoke' ? 7.1 : 6.4,
-    targetY: scene.id === 'smoke' ? 0.3 : -0.5,
+    targetY: scene.id === 'smoke' ? 0.3 : scene.id === 'silk' ? 0.35 : -0.5,
   });
   interaction = undefined;
   pendingEdges.length = 0;
