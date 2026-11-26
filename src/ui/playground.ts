@@ -6,6 +6,7 @@ import type { MaterialInteraction } from '../core/materials/types';
 import { MaterialRenderer } from '../platform/material-renderer';
 import { runtime } from '../platform/runtime';
 import { createLogger } from '../platform/logger';
+import { environment, parseConfig } from '../platform/config';
 
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing application mount.');
@@ -29,7 +30,10 @@ const label = element('material-name');
 const hint = element('material-hint');
 const status = element('material-status');
 const pause = element<HTMLButtonElement>('material-pause');
-const log = createLogger('warn');
+const { config, warnings } = parseConfig(environment);
+const log = createLogger(config.logLevel);
+for (const warning of warnings) log('warn', warning);
+const budget = Math.min(2048, config.maxParticles);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reduced.matches;
 let healthy = true;
@@ -37,7 +41,7 @@ let particleMode = false;
 let needsDraw = true;
 let geometryDirty = true;
 let scene = materialScenes[0]!;
-let engine = scene.create({ seed: 26, budget: 2048 });
+let engine = scene.create({ seed: 26, budget });
 const camera: Camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
 let interaction: MaterialInteraction | undefined;
 const pendingEdges: MaterialInteraction[] = [];
@@ -58,6 +62,10 @@ function failure(message: string): void {
   healthy = false;
   const error = element('material-error');
   error.textContent = message;
+  const reload = document.createElement('button');
+  reload.textContent = 'Reload';
+  reload.addEventListener('click', () => location.reload());
+  error.append(reload);
   error.hidden = false;
   status.textContent = 'GPU DISCONNECTED';
   log('error', 'gpu_failure');
@@ -77,7 +85,13 @@ function select(id: string): void {
   scene = next;
   needsDraw = true;
   geometryDirty = true;
-  engine = scene.create({ seed: 26, budget: 2048 });
+  engine = scene.create({ seed: 26, budget });
+  Object.assign(camera, {
+    yaw: 0.35,
+    pitch: 0.23,
+    distance: scene.id === 'smoke' ? 7.1 : 6.4,
+    targetY: scene.id === 'smoke' ? 0.3 : -0.5,
+  });
   interaction = undefined;
   pendingEdges.length = 0;
   dragging = false;
@@ -350,18 +364,16 @@ void MaterialRenderer.create(canvas, failure)
             samples = 0;
             elapsed = 0;
           }
-        } catch (error) {
-          failure(
-            error instanceof Error
-              ? error.message
-              : 'The material stage stopped. Reload to reconnect.',
-          );
+        } catch {
+          failure('The material stage stopped. Reload to reconnect.');
         }
       }
       if (healthy) runtime.frame(frame);
     }
     runtime.frame(frame);
   })
-  .catch((error: unknown) =>
-    failure(error instanceof Error ? error.message : 'Unable to start WebGPU.'),
+  .catch(() =>
+    failure(
+      'WebGPU could not start. Try a current Chrome or Edge browser with hardware acceleration enabled.',
+    ),
   );
