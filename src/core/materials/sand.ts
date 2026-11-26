@@ -61,6 +61,10 @@ const RECYCLE_RIM = 1.85;
 const RECYCLE_SCAN = 384;
 /** Primary drags faster than this (units/s) rake instead of pour. */
 const RAKE_SPEED = 0.6;
+/** Extra reach when listing contact candidates once per substep. */
+const PAIR_MARGIN = 0.25 * SAND_GRAIN_RADIUS;
+/** Pair list capacity per grain; dense packing needs about six. */
+const PAIRS_PER_GRAIN = 12;
 
 const SAND_BASE: readonly [number, number, number] = [0.84, 0.72, 0.53];
 const SAND_DARK: readonly [number, number, number] = [0.5, 0.4, 0.31];
@@ -180,6 +184,11 @@ export function createSand(options: MaterialOptions): SandEngine {
   const cellOf = new Int32Array(capacity);
   const sorted = new Int32Array(capacity);
   let sortedCount = 0;
+  // Bounded per-substep contact candidate list (see buildPairs).
+  const pairCapacity = capacity * PAIRS_PER_GRAIN;
+  const pairA = new Int32Array(pairCapacity);
+  const pairB = new Int32Array(pairCapacity);
+  let pairCount = 0;
 
   // Runtime seeded randomness (pour jitter); restored by reset.
   const runtimeSeed = (seed ^ 0x5a4d1e55) >>> 0;
@@ -195,6 +204,7 @@ export function createSand(options: MaterialOptions): SandEngine {
   let activeCount = 0;
   let pourCarry = 0;
   let recycleCursor = 0;
+  let reservoirCursor = 0;
   const input: ParsedInput = {
     px: 0,
     py: 0,
@@ -302,16 +312,70 @@ export function createSand(options: MaterialOptions): SandEngine {
     sortedCount = total;
   }
 
-  function solveContacts(): void {
+  /** Resolves overlap and Coulomb friction for one grain pair. */
+  function resolvePair(i: number, j: number): void {
+    const i3 = i * 3;
+    const j3 = j * 3;
+    const dx = pos[i3]! - pos[j3]!;
+    const dy = pos[i3 + 1]! - pos[j3 + 1]!;
+    const dz = pos[i3 + 2]! - pos[j3 + 2]!;
+    const rr = rad[i]! + rad[j]!;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= rr * rr || d2 < 1e-14) return;
+    const d = Math.sqrt(d2);
+    const pen = rr - d;
+    const nxv = dx / d;
+    const nyv = dy / d;
+    const nzv = dz / d;
+    const wi = invMass[i]!;
+    const wj = invMass[j]!;
+    const ws = wi + wj;
+    const ci = wi / ws;
+    const cj = wj / ws;
+    pos[i3] = pos[i3]! + nxv * pen * ci;
+    pos[i3 + 1] = pos[i3 + 1]! + nyv * pen * ci;
+    pos[i3 + 2] = pos[i3 + 2]! + nzv * pen * ci;
+    pos[j3] = pos[j3]! - nxv * pen * cj;
+    pos[j3 + 1] = pos[j3 + 1]! - nyv * pen * cj;
+    pos[j3 + 2] = pos[j3 + 2]! - nzv * pen * cj;
+    // Coulomb friction on the relative tangential displacement.
+    const rx = pos[i3]! - prev[i3]! - (pos[j3]! - prev[j3]!);
+    const ry = pos[i3 + 1]! - prev[i3 + 1]! - (pos[j3 + 1]! - prev[j3 + 1]!);
+    const rz = pos[i3 + 2]! - prev[i3 + 2]! - (pos[j3 + 2]! - prev[j3 + 2]!);
+    const rn = rx * nxv + ry * nyv + rz * nzv;
+    const tx = rx - rn * nxv;
+    const ty = ry - rn * nyv;
+    const tz = rz - rn * nzv;
+    const tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+    if (tl < 1e-12) return;
+    const f = tl < MU_STATIC * pen ? 1 : Math.min(1, (MU_KINETIC * pen) / tl);
+    pos[i3] = pos[i3]! - tx * f * ci;
+    pos[i3 + 1] = pos[i3 + 1]! - ty * f * ci;
+    pos[i3 + 2] = pos[i3 + 2]! - tz * f * ci;
+    pos[j3] = pos[j3]! + tx * f * cj;
+    pos[j3 + 1] = pos[j3 + 1]! + ty * f * cj;
+    pos[j3 + 2] = pos[j3 + 2]! + tz * f * cj;
+  }
+
+  /**
+   * Gathers candidate pairs once per substep, in grid order, so the solver
+   * iterations walk a flat list instead of 27 grid cells each time. The
+   * margin covers how far grains move during the iterations. Returns false
+   * when the bounded pair buffer overflows; the caller then uses the grid.
+   */
+  function buildPairs(): boolean {
+    pairCount = 0;
     for (let s = 0; s < sortedCount; s++) {
       const i = sorted[s]!;
       const c = cellOf[i]!;
       const cx = c % nx;
       const cz = Math.floor(c / nx) % nz;
       const cy = Math.floor(c / (nx * nz));
-      const ri = rad[i]!;
-      const wi = invMass[i]!;
+      const ri = rad[i]! + PAIR_MARGIN;
       const i3 = i * 3;
+      const xi = pos[i3]!;
+      const yi = pos[i3 + 1]!;
+      const zi = pos[i3 + 2]!;
       for (let oy = cy - 1; oy <= cy + 1; oy++) {
         if (oy < 0 || oy >= ny) continue;
         for (let oz = cz - 1; oz <= cz + 1; oz++) {
@@ -324,47 +388,44 @@ export function createSand(options: MaterialOptions): SandEngine {
             const j = sorted[k]!;
             if (j <= i) continue;
             const j3 = j * 3;
-            const dx = pos[i3]! - pos[j3]!;
-            const dy = pos[i3 + 1]! - pos[j3 + 1]!;
-            const dz = pos[i3 + 2]! - pos[j3 + 2]!;
+            const dx = xi - pos[j3]!;
+            const dy = yi - pos[j3 + 1]!;
+            const dz = zi - pos[j3 + 2]!;
             const rr = ri + rad[j]!;
-            const d2 = dx * dx + dy * dy + dz * dz;
-            if (d2 >= rr * rr || d2 < 1e-14) continue;
-            const d = Math.sqrt(d2);
-            const pen = rr - d;
-            const nxv = dx / d;
-            const nyv = dy / d;
-            const nzv = dz / d;
-            const wj = invMass[j]!;
-            const ws = wi + wj;
-            const ci = wi / ws;
-            const cj = wj / ws;
-            pos[i3] = pos[i3]! + nxv * pen * ci;
-            pos[i3 + 1] = pos[i3 + 1]! + nyv * pen * ci;
-            pos[i3 + 2] = pos[i3 + 2]! + nzv * pen * ci;
-            pos[j3] = pos[j3]! - nxv * pen * cj;
-            pos[j3 + 1] = pos[j3 + 1]! - nyv * pen * cj;
-            pos[j3 + 2] = pos[j3 + 2]! - nzv * pen * cj;
-            // Coulomb friction on the relative tangential displacement.
-            const rx = pos[i3]! - prev[i3]! - (pos[j3]! - prev[j3]!);
-            const ry =
-              pos[i3 + 1]! - prev[i3 + 1]! - (pos[j3 + 1]! - prev[j3 + 1]!);
-            const rz =
-              pos[i3 + 2]! - prev[i3 + 2]! - (pos[j3 + 2]! - prev[j3 + 2]!);
-            const rn = rx * nxv + ry * nyv + rz * nzv;
-            const tx = rx - rn * nxv;
-            const ty = ry - rn * nyv;
-            const tz = rz - rn * nzv;
-            const tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
-            if (tl < 1e-12) continue;
-            const f =
-              tl < MU_STATIC * pen ? 1 : Math.min(1, (MU_KINETIC * pen) / tl);
-            pos[i3] = pos[i3]! - tx * f * ci;
-            pos[i3 + 1] = pos[i3 + 1]! - ty * f * ci;
-            pos[i3 + 2] = pos[i3 + 2]! - tz * f * ci;
-            pos[j3] = pos[j3]! + tx * f * cj;
-            pos[j3 + 1] = pos[j3 + 1]! + ty * f * cj;
-            pos[j3 + 2] = pos[j3 + 2]! + tz * f * cj;
+            if (dx * dx + dy * dy + dz * dz >= rr * rr) continue;
+            if (pairCount === pairCapacity) return false;
+            pairA[pairCount] = i;
+            pairB[pairCount] = j;
+            pairCount++;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  function solvePairs(): void {
+    for (let p = 0; p < pairCount; p++) resolvePair(pairA[p]!, pairB[p]!);
+  }
+
+  function solveContacts(): void {
+    for (let s = 0; s < sortedCount; s++) {
+      const i = sorted[s]!;
+      const c = cellOf[i]!;
+      const cx = c % nx;
+      const cz = Math.floor(c / nx) % nz;
+      const cy = Math.floor(c / (nx * nz));
+      for (let oy = cy - 1; oy <= cy + 1; oy++) {
+        if (oy < 0 || oy >= ny) continue;
+        for (let oz = cz - 1; oz <= cz + 1; oz++) {
+          if (oz < 0 || oz >= nz) continue;
+          const row = (oy * nz + oz) * nx;
+          const x0 = Math.max(0, cx - 1);
+          const x1 = Math.min(nx - 1, cx + 1);
+          const end = cellStart[row + x1 + 1]!;
+          for (let k = cellStart[row + x0]!; k < end; k++) {
+            const j = sorted[k]!;
+            if (j > i) resolvePair(i, j);
           }
         }
       }
@@ -418,8 +479,10 @@ export function createSand(options: MaterialOptions): SandEngine {
     }
     solveBounds(true);
     buildGrid();
+    const listed = buildPairs();
     for (let it = 0; it < ITERATIONS; it++) {
-      solveContacts();
+      if (listed) solvePairs();
+      else solveContacts();
       solveBounds(true);
     }
     const inv = 1 / h;
@@ -448,11 +511,14 @@ export function createSand(options: MaterialOptions): SandEngine {
 
   /** Picks a grain slot for pouring: reservoir first, then rim recycling. */
   function takeGrain(px: number, pz: number): number {
+    // Grains never deactivate, so the reservoir scan only moves forward.
     if (activeCount < capacity) {
-      for (let i = 0; i < capacity; i++) {
+      for (; reservoirCursor < capacity; reservoirCursor++) {
+        const i = reservoirCursor;
         if (!active[i]) {
           active[i] = 1;
           activeCount++;
+          reservoirCursor++;
           return i;
         }
       }
@@ -578,6 +644,7 @@ export function createSand(options: MaterialOptions): SandEngine {
     for (let i = 0; i < capacity; i++) activeCount += active[i]!;
     pourCarry = 0;
     recycleCursor = 0;
+    reservoirCursor = 0;
     rngState = runtimeSeed;
   }
 

@@ -48,6 +48,10 @@ const IMPULSE = 2.4;
 const CORE_REACH = 0.32;
 const PARTICLES_PER_GRAIN = 42;
 const ROTATION_ITERATIONS = 8;
+/** Extra reach (x spacing) when listing contact candidates per substep. */
+const PAIR_MARGIN = 0.25;
+/** Pair list capacity per particle; cross-fragment faces need far fewer. */
+const PAIRS_PER_PARTICLE = 8;
 
 const ICE_DEEP: readonly [number, number, number] = [0.58, 0.84, 0.95];
 const ICE_PALE: readonly [number, number, number] = [0.8, 0.94, 0.99];
@@ -441,6 +445,10 @@ export function createIce(options: MaterialOptions): IceEngine {
   const cellStart = new Int32Array(nCells + 1);
   const cellOf = new Int32Array(count);
   const sorted = new Int32Array(count);
+  const pairCapacity = count * PAIRS_PER_PARTICLE;
+  const pairA = new Int32Array(pairCapacity);
+  const pairB = new Int32Array(pairCapacity);
+  let pairCount = 0;
 
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
@@ -735,7 +743,54 @@ export function createIce(options: MaterialOptions): IceEngine {
   }
 
   /** Contacts between particles of different fragments, with friction. */
-  function solveContacts(): void {
+  /** Contact and friction between particles of two different fragments. */
+  function resolvePair(i: number, j: number): void {
+    const i3 = i * 3;
+    const j3 = j * 3;
+    const dx = pos[i3]! - pos[j3]!;
+    const dy = pos[i3 + 1]! - pos[j3 + 1]!;
+    const dz = pos[i3 + 2]! - pos[j3 + 2]!;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= contact * contact || d2 < 1e-14) return;
+    const d = Math.sqrt(d2);
+    const pen = (contact - d) * 0.5;
+    const nx = dx / d;
+    const ny = dy / d;
+    const nz = dz / d;
+    pos[i3] = pos[i3]! + nx * pen;
+    pos[i3 + 1] = pos[i3 + 1]! + ny * pen;
+    pos[i3 + 2] = pos[i3 + 2]! + nz * pen;
+    pos[j3] = pos[j3]! - nx * pen;
+    pos[j3 + 1] = pos[j3 + 1]! - ny * pen;
+    pos[j3 + 2] = pos[j3 + 2]! - nz * pen;
+    const rx = pos[i3]! - prev[i3]! - (pos[j3]! - prev[j3]!);
+    const ry = pos[i3 + 1]! - prev[i3 + 1]! - (pos[j3 + 1]! - prev[j3 + 1]!);
+    const rz = pos[i3 + 2]! - prev[i3 + 2]! - (pos[j3 + 2]! - prev[j3 + 2]!);
+    const rn = rx * nx + ry * ny + rz * nz;
+    const tx = rx - rn * nx;
+    const ty = ry - rn * ny;
+    const tz = rz - rn * nz;
+    const tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+    if (tl < 1e-12) return;
+    const f =
+      tl < MU_STATIC * 2 * pen ? 0.5 : Math.min(0.5, (MU_KINETIC * pen) / tl);
+    pos[i3] = pos[i3]! - tx * f;
+    pos[i3 + 1] = pos[i3 + 1]! - ty * f;
+    pos[i3 + 2] = pos[i3 + 2]! - tz * f;
+    pos[j3] = pos[j3]! + tx * f;
+    pos[j3 + 1] = pos[j3 + 1]! + ty * f;
+    pos[j3 + 2] = pos[j3 + 2]! + tz * f;
+  }
+
+  /**
+   * Lists cross-fragment candidate pairs once per substep, in grid order, so
+   * solver iterations walk a flat list. The margin covers motion during the
+   * iterations. Returns false when the bounded buffer overflows.
+   */
+  function buildPairs(): boolean {
+    pairCount = 0;
+    const reach = contact + PAIR_MARGIN * spacing;
+    const reach2 = reach * reach;
     for (let s = 0; s < count; s++) {
       const i = sorted[s]!;
       const c = cellOf[i]!;
@@ -744,6 +799,9 @@ export function createIce(options: MaterialOptions): IceEngine {
       const cy = Math.floor(c / (gnx * gnz));
       const ci = component[i]!;
       const i3 = i * 3;
+      const xi = pos[i3]!;
+      const yi = pos[i3 + 1]!;
+      const zi = pos[i3 + 2]!;
       for (let oy = cy - 1; oy <= cy + 1; oy++) {
         if (oy < 0 || oy >= gny) continue;
         for (let oz = cz - 1; oz <= cz + 1; oz++) {
@@ -756,43 +814,44 @@ export function createIce(options: MaterialOptions): IceEngine {
             const j = sorted[k]!;
             if (j <= i || component[j]! === ci) continue;
             const j3 = j * 3;
-            const dx = pos[i3]! - pos[j3]!;
-            const dy = pos[i3 + 1]! - pos[j3 + 1]!;
-            const dz = pos[i3 + 2]! - pos[j3 + 2]!;
-            const d2 = dx * dx + dy * dy + dz * dz;
-            if (d2 >= contact * contact || d2 < 1e-14) continue;
-            const d = Math.sqrt(d2);
-            const pen = (contact - d) * 0.5;
-            const nx = dx / d;
-            const ny = dy / d;
-            const nz = dz / d;
-            pos[i3] = pos[i3]! + nx * pen;
-            pos[i3 + 1] = pos[i3 + 1]! + ny * pen;
-            pos[i3 + 2] = pos[i3 + 2]! + nz * pen;
-            pos[j3] = pos[j3]! - nx * pen;
-            pos[j3 + 1] = pos[j3 + 1]! - ny * pen;
-            pos[j3 + 2] = pos[j3 + 2]! - nz * pen;
-            const rx = pos[i3]! - prev[i3]! - (pos[j3]! - prev[j3]!);
-            const ry =
-              pos[i3 + 1]! - prev[i3 + 1]! - (pos[j3 + 1]! - prev[j3 + 1]!);
-            const rz =
-              pos[i3 + 2]! - prev[i3 + 2]! - (pos[j3 + 2]! - prev[j3 + 2]!);
-            const rn = rx * nx + ry * ny + rz * nz;
-            const tx = rx - rn * nx;
-            const ty = ry - rn * ny;
-            const tz = rz - rn * nz;
-            const tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
-            if (tl < 1e-12) continue;
-            const f =
-              tl < MU_STATIC * 2 * pen
-                ? 0.5
-                : Math.min(0.5, (MU_KINETIC * pen) / tl);
-            pos[i3] = pos[i3]! - tx * f;
-            pos[i3 + 1] = pos[i3 + 1]! - ty * f;
-            pos[i3 + 2] = pos[i3 + 2]! - tz * f;
-            pos[j3] = pos[j3]! + tx * f;
-            pos[j3 + 1] = pos[j3 + 1]! + ty * f;
-            pos[j3 + 2] = pos[j3 + 2]! + tz * f;
+            const dx = xi - pos[j3]!;
+            const dy = yi - pos[j3 + 1]!;
+            const dz = zi - pos[j3 + 2]!;
+            if (dx * dx + dy * dy + dz * dz >= reach2) continue;
+            if (pairCount === pairCapacity) return false;
+            pairA[pairCount] = i;
+            pairB[pairCount] = j;
+            pairCount++;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  function solvePairs(): void {
+    for (let p = 0; p < pairCount; p++) resolvePair(pairA[p]!, pairB[p]!);
+  }
+
+  function solveContacts(): void {
+    for (let s = 0; s < count; s++) {
+      const i = sorted[s]!;
+      const c = cellOf[i]!;
+      const cx = c % gnx;
+      const cz = Math.floor(c / gnx) % gnz;
+      const cy = Math.floor(c / (gnx * gnz));
+      const ci = component[i]!;
+      for (let oy = cy - 1; oy <= cy + 1; oy++) {
+        if (oy < 0 || oy >= gny) continue;
+        for (let oz = cz - 1; oz <= cz + 1; oz++) {
+          if (oz < 0 || oz >= gnz) continue;
+          const row = (oy * gnz + oz) * gnx;
+          const x0 = Math.max(0, cx - 1);
+          const x1 = Math.min(gnx - 1, cx + 1);
+          const end = cellStart[row + x1 + 1]!;
+          for (let k = cellStart[row + x0]!; k < end; k++) {
+            const j = sorted[k]!;
+            if (j > i && component[j]! !== ci) resolvePair(i, j);
           }
         }
       }
@@ -840,9 +899,14 @@ export function createIce(options: MaterialOptions): IceEngine {
       pos[i3 + 2] = pos[i3 + 2]! + vel[i3 + 2]! * h;
     }
     const fragmented = componentCount > 1;
-    if (fragmented) buildGrid();
+    let listed = false;
+    if (fragmented) {
+      buildGrid();
+      listed = buildPairs();
+    }
     for (let it = 0; it < ITERATIONS; it++) {
-      if (fragmented) solveContacts();
+      if (listed) solvePairs();
+      else if (fragmented) solveContacts();
       solveBounds(true);
       shapeMatch();
     }

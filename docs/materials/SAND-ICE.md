@@ -74,8 +74,23 @@ darker grains and 7 % pale quartz grains. Roughness is 0.88, metalness 0, and
 the material is opaque. The engine leaves the cool environmental contrast to the
 renderer's lighting.
 
-**Cost.** About 8 ms per 60 Hz frame for roughly 3300 active grains on a desktop
-CPU (2 substeps × 3 iterations). It scales about linearly toward the 8192 cap.
+**Cost.** Each substep lists contact candidates from the grid once (reach plus
+a quarter grain radius) into a bounded buffer of 12 pairs per grain. The three
+iterations then walk that flat list. If the buffer ever overflows, the substep
+falls back to the full grid walk; measured peak use is under four pairs per
+grain. Pour slots come from a forward-only reservoir cursor.
+
+Measured in Node 24 on a desktop Intel i5-10400F (Windows 11), 1/60 s frames
+(2 substeps), 600 frames, mean (p95):
+
+| grains | idle           | pouring        | grooving       |
+| ------ | -------------- | -------------- | -------------- |
+| 2048   | 2.7 (3.2) ms   | 3.7 (4.3) ms   | 3.1 (3.5) ms   |
+| 4096   | 6.1 (6.8) ms   | 7.4 (8.0) ms   | 6.1 (6.8) ms   |
+| 8192   | 12.3 (13.4) ms | 15.1 (16.2) ms | 12.1 (13.1) ms |
+
+Before the pair list, idle cost 4.1 / 9.2 / 19.1 ms. No mobile device was
+measured; 4096 grains is not known to be safe on phones.
 
 **Honest limits.**
 
@@ -144,9 +159,19 @@ overlap into a continuous translucent body. No triangle indices are provided.
 Fracture changes topology, so a static surface mesh would be wrong after the
 first hit.
 
-**Cost.** About 0.6 ms per frame while intact (shape matching only, because
-contacts are skipped when there is one component). About 3.5 ms once fragmented,
-at about 4000 particles.
+**Cost.** Contacts are skipped while there is one component. Once fragmented,
+each substep lists cross-fragment candidate pairs once (reach plus a quarter
+spacing), bounded at 8 per particle with a grid-walk fallback. Same desktop
+and method as sand, mean (p95):
+
+| particles (budget) | intact       | after 10 hits |
+| ------------------ | ------------ | ------------- |
+| 1959 (2048)        | 0.3 (0.4) ms | 1.6 (2.0) ms  |
+| 4084 (4096)        | 0.9 (1.1) ms | 3.3 (3.8) ms  |
+| 7676 (8192)        | 1.6 (1.8) ms | 6.8 (7.7) ms  |
+
+Before the pair list, the fragmented case cost 2.9 / 5.8 / 11.8 ms. No mobile
+device was measured.
 
 **Honest limits.**
 

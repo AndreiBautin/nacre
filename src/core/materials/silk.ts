@@ -6,17 +6,22 @@ import type {
 } from './types';
 
 /**
- * Suspended silk: a fixed-topology triangulated cloth solved with
+ * Suspended silk scarf: a fixed-topology triangulated cloth strip solved with
  * position-based dynamics (distance, shear and bending constraints), gravity,
  * per-triangle aerodynamic wind, local grabbing and localized gusts.
+ *
+ * The starting composition is physical: the flat strip is hung from a few
+ * uneven anchors that are carried to their final places while the cloth
+ * settles under gravity, so swags, folds and the loose tail are simulated,
+ * not modelled. Pinned vertices then stay exactly fixed.
  */
 
 /** Hard cap on cloth vertices regardless of the supplied budget. */
 export const SILK_MAX_POINTS = 1600;
-/** Grid side bounds; the grid is always side x side vertices. */
-export const SILK_MIN_SIDE = 8;
-export const SILK_MAX_SIDE = 40;
-const DEFAULT_SIDE = 32;
+/** Smallest grid: columns run along the scarf, rows across it. */
+export const SILK_MIN_COLUMNS = 16;
+export const SILK_MIN_ROWS = 6;
+const DEFAULT_POINTS = 1024;
 
 /** Stage bounds the cloth is clamped into. */
 export const SILK_BOUNDS = {
@@ -30,29 +35,68 @@ const SUBSTEP = 1 / 120;
 const MAX_SUBSTEPS = 4;
 const ITERATIONS = 8;
 
-const WIDTH = 3;
-const HEIGHT = 2.7;
-const PIN_Y = 1.9;
-/** Pins sit closer than the rest width so the sheet gathers into folds. */
-const GATHER = 0.84;
+/** Rest size of the scarf strip in world units. */
+export const SILK_LENGTH = 5.4;
+export const SILK_WIDTH = 1.45;
+/** The flat strip starts slightly gathered so it fits inside the stage. */
+const START_GATHER = 0.7;
+const START_TOP = 2.05;
 const TOTAL_MASS = 0.3;
 const GRAVITY = -9.81;
 const AERO = 0.11;
+/** Peak ambient breeze speed before gusts, world units per second. */
+const WIND_SPEED = 1.1;
+const WIND_RAMP = 2;
 const DAMPING = 0.55;
+const SETTLE_DAMPING = 3;
 const MAX_SPEED = 10;
-const PRESETTLE_STEPS = 90;
+/** Substeps used to carry the anchors into place, then to let folds rest. */
+const DRAPE_STEPS = 150;
+const PRESETTLE_STEPS = 270;
 
 const STIFF_STRUCTURAL = 1;
 const STIFF_SHEAR = 0.5;
-const STIFF_BEND = 0.06;
+const STIFF_BEND = 0.04;
+/** Long-range attachment slack, relative to the flat distance to a pin. */
+const TETHER_SLACK = 1.03;
 
-const LILAC_TOP: readonly [number, number, number] = [0.62, 0.5, 0.92];
-const BLUE_BOTTOM: readonly [number, number, number] = [0.36, 0.5, 0.9];
+/**
+ * Anchors in material coordinates (u along the scarf, v across it, both 0..1)
+ * with their world targets. `v1`/`target1` describe a gathered anchor: every
+ * vertex of that column from v to v1 is pinned along the target segment.
+ */
+export interface SilkAnchor {
+  readonly u: number;
+  readonly v: number;
+  readonly target: readonly [number, number, number];
+  readonly v1?: number;
+  readonly target1?: readonly [number, number, number];
+}
+
+export const SILK_ANCHORS: readonly SilkAnchor[] = [
+  // Left end, gathered through its whole width into a tight knot.
+  {
+    u: 0,
+    v: 0,
+    target: [-1.32, 1.98, -0.12],
+    v1: 1,
+    target1: [-1.16, 1.74, 0.1],
+  },
+  // A single pinch a little off the centre line: folds radiate from it.
+  { u: 0.3, v: 0.35, target: [-0.25, 1.45, 0.35] },
+  // A high edge anchor; beyond it the long tail hangs loose in the wind.
+  { u: 0.58, v: 0, target: [0.85, 1.95, -0.2] },
+];
+
+const LILAC: readonly [number, number, number] = [0.64, 0.5, 0.92];
+const BLUE: readonly [number, number, number] = [0.34, 0.48, 0.9];
 const SHEEN: readonly [number, number, number] = [0.82, 0.86, 1];
 
 export interface SilkEngine extends MaterialEngine {
   readonly id: 'silk';
+  /** Vertices along the scarf. Vertex index = row * columns + column. */
   readonly columns: number;
+  /** Vertices across the scarf. */
   readonly rows: number;
   /** 1 for pinned vertices, 0 for free vertices. Read-only view. */
   readonly pinned: Uint8Array;
@@ -110,26 +154,41 @@ function readVec(value: unknown): [number, number, number] | undefined {
   return [x, y, z];
 }
 
-export function sideForBudget(budget: unknown): number {
-  const b = finiteOr(budget, DEFAULT_SIDE * DEFAULT_SIDE);
-  const side = Math.floor(Math.sqrt(Math.max(0, b)));
-  const capped = Math.min(
-    SILK_MAX_SIDE,
-    Math.floor(Math.sqrt(SILK_MAX_POINTS)),
+/** Grid chosen from the budget: near-square cells over the long strip. */
+export function gridForBudget(budget: unknown): {
+  columns: number;
+  rows: number;
+} {
+  const b = Math.floor(finiteOr(budget, DEFAULT_POINTS));
+  const n = clamp(b, SILK_MIN_COLUMNS * SILK_MIN_ROWS, SILK_MAX_POINTS);
+  const rows = Math.max(
+    SILK_MIN_ROWS,
+    Math.floor(Math.sqrt((n * SILK_WIDTH) / SILK_LENGTH)),
   );
-  return clamp(side, SILK_MIN_SIDE, capped);
+  const columns = Math.max(SILK_MIN_COLUMNS, Math.floor(n / rows));
+  return { columns, rows };
+}
+
+/** Vertex index nearest to material coordinates (u, v) on a grid. */
+export function silkVertexAt(
+  columns: number,
+  rows: number,
+  u: number,
+  v: number,
+): number {
+  const c = clamp(Math.round(u * (columns - 1)), 0, columns - 1);
+  const r = clamp(Math.round(v * (rows - 1)), 0, rows - 1);
+  return r * columns + c;
 }
 
 export function createSilk(options: MaterialOptions): SilkEngine {
   const opts: Partial<MaterialOptions> =
     typeof options === 'object' && options !== null ? options : {};
   const seed = Math.trunc(finiteOr(opts.seed, 0)) >>> 0;
-  const side = sideForBudget(opts.budget);
-  const cols = side;
-  const rows = side;
+  const { columns: cols, rows } = gridForBudget(opts.budget);
   const count = cols * rows;
-  const dx = WIDTH / (cols - 1);
-  const dy = HEIGHT / (rows - 1);
+  const dx = SILK_LENGTH / (cols - 1);
+  const dy = SILK_WIDTH / (rows - 1);
   const invMassFree = count / TOTAL_MASS;
 
   // Owned state.
@@ -140,6 +199,10 @@ export function createSilk(options: MaterialOptions): SilkEngine {
   const impulse = new Float64Array(count * 3);
   const normals = new Float64Array(count * 3);
   const initial = new Float64Array(count * 3);
+  /** Current pin positions; final anchor targets once draping is done. */
+  const pinAt = new Float64Array(count * 3);
+  const pinFrom = new Float64Array(count * 3);
+  const pinTo = new Float64Array(count * 3);
   const invMass = new Float64Array(count);
   const pinned = new Uint8Array(count);
 
@@ -153,6 +216,8 @@ export function createSilk(options: MaterialOptions): SilkEngine {
 
   let time = 0;
   let gustLevel = 0;
+  let damping = DAMPING;
+  let windOn = 1;
 
   // Frame buffers.
   const positions = new Float32Array(count * 3);
@@ -217,47 +282,92 @@ export function createSilk(options: MaterialOptions): SilkEngine {
     for (let c = 0; c < cols; c++)
       addConstraint(r * cols + c, (r + 2) * cols + c, 2 * dy, STIFF_BEND);
 
-  // Pins: evenly spaced along the top edge, always including both corners.
-  const pinStride = Math.max(1, Math.round((cols - 1) / 6));
-  for (let c = 0; c < cols; c += pinStride) pinned[c] = 1;
-  pinned[cols - 1] = 1;
-  for (let i = 0; i < count; i++) invMass[i] = pinned[i] ? 0 : invMassFree;
-
-  // Seeded wind phases so different seeds flutter differently.
+  // Seeded wind phases and start ripples so different seeds differ.
   const rand = mulberry32(seed ^ 0x51a7c10d);
   const phaseA = rand() * Math.PI * 2;
   const phaseB = rand() * Math.PI * 2;
-  const pleatPhase = rand() * Math.PI * 2;
-  const pleatFreq = 5 + rand() * 3;
+  const phaseC = rand() * Math.PI * 2;
 
-  // Initial gathered sheet with a seeded pleat bias and fine noise.
+  // The flat strip hangs in a vertical plane with a faint seeded ripple.
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const i = r * cols + c;
-      const x = (-WIDTH / 2 + c * dx) * GATHER;
-      const y = PIN_Y - r * dy;
-      const depth = r / (rows - 1);
-      const z = pinned[i]
-        ? 0
-        : 0.035 * Math.sin(x * pleatFreq + pleatPhase) * (0.4 + depth) +
-          (rand() - 0.5) * 0.01;
-      initial[i * 3] = x;
-      initial[i * 3 + 1] = y;
-      initial[i * 3 + 2] = z;
+      const i3 = (r * cols + c) * 3;
+      const x = (-SILK_LENGTH / 2 + c * dx) * START_GATHER;
+      initial[i3] = x;
+      initial[i3 + 1] = START_TOP - r * dy;
+      initial[i3 + 2] =
+        0.03 * Math.sin(x * 6.5 + phaseC) + (rand() - 0.5) * 0.01;
+    }
+  }
+
+  // Anchors: pinned vertices remember where they start and where they go.
+  for (const anchor of SILK_ANCHORS) {
+    const v1 = anchor.v1 ?? anchor.v;
+    const to1 = anchor.target1 ?? anchor.target;
+    const first = silkVertexAt(cols, rows, anchor.u, anchor.v);
+    const last = silkVertexAt(cols, rows, anchor.u, v1);
+    const r0 = Math.floor(first / cols);
+    const r1 = Math.floor(last / cols);
+    for (let r = r0; r <= r1; r++) {
+      const i = r * cols + (first % cols);
+      const f = r1 > r0 ? (r - r0) / (r1 - r0) : 0;
+      pinned[i] = 1;
+      for (let axis = 0; axis < 3; axis++) {
+        pinFrom[i * 3 + axis] = initial[i * 3 + axis]!;
+        pinTo[i * 3 + axis] =
+          anchor.target[axis]! + (to1[axis]! - anchor.target[axis]!) * f;
+      }
+    }
+  }
+  for (let i = 0; i < count; i++) invMass[i] = pinned[i] ? 0 : invMassFree;
+  pinAt.set(pinFrom);
+
+  // Long-range attachments (Kim et al. 2012): each free vertex may not move
+  // farther from its nearest pin than their distance across the flat strip.
+  // This stops a hanging sheet from stretching where few PBD iterations
+  // cannot carry the load, and never pulls the cloth toward a pin.
+  const tetherPin = new Int32Array(count).fill(-1);
+  const tetherRest = new Float64Array(count);
+  {
+    const pinList: number[] = [];
+    for (let i = 0; i < count; i++) if (pinned[i]) pinList.push(i);
+    for (let i = 0; i < count; i++) {
+      if (pinned[i]) continue;
+      const ci = i % cols;
+      const ri = Math.floor(i / cols);
+      let best = -1;
+      let bestD = Infinity;
+      for (const p of pinList) {
+        const d = Math.hypot(
+          (ci - (p % cols)) * dx,
+          (ri - Math.floor(p / cols)) * dy,
+        );
+        if (d < bestD) {
+          bestD = d;
+          best = p;
+        }
+      }
+      tetherPin[i] = best;
+      tetherRest[i] = bestD * TETHER_SLACK;
     }
   }
   for (let i = 0; i < count; i++) radii[i] = Math.min(dx, dy) * 0.5;
 
+  // Ambient breeze: a smooth travelling field in simulation time, mostly
+  // toward the viewer and across the stage. Only faces turned into the
+  // relative flow feel it, so the loose tail and hems catch it most.
   const windAt = (x: number, y: number, out: number[]) => {
     const m =
-      0.55 +
-      0.45 *
-        Math.sin(1.3 * x - 0.9 * time + phaseA) *
-        Math.sin(0.8 * y + 0.55 * time + phaseB);
-    const g = 1 + gustLevel;
-    out[0] = 0.06 * m * g;
-    out[1] = 0;
-    out[2] = 0.28 * m * g;
+      0.6 +
+      0.4 *
+        Math.sin(1.1 * x - 1.3 * time + phaseA) *
+        Math.sin(0.9 * y + 0.7 * time + phaseB);
+    // The breeze picks up over the first seconds after (re)start.
+    const ramp = windOn * Math.min(1, time / WIND_RAMP);
+    const g = (1 + gustLevel) * WIND_SPEED * m * ramp;
+    out[0] = 0.45 * g;
+    out[1] = 0.12 * g * Math.sin(0.6 * time + phaseC);
+    out[2] = g;
   };
   const wind = [0, 0, 0];
 
@@ -331,6 +441,25 @@ export function createSilk(options: MaterialOptions): SilkEngine {
     }
   };
 
+  const solveTethers = () => {
+    for (let i = 0; i < count; i++) {
+      const p = tetherPin[i]!;
+      if (p < 0) continue;
+      const i3 = i * 3;
+      const p3 = p * 3;
+      const ddx = pos[i3]! - pos[p3]!;
+      const ddy = pos[i3 + 1]! - pos[p3 + 1]!;
+      const ddz = pos[i3 + 2]! - pos[p3 + 2]!;
+      const len = length3(ddx, ddy, ddz);
+      const rest = tetherRest[i]!;
+      if (!(len > rest)) continue;
+      const s = rest / len;
+      pos[i3] = pos[p3]! + ddx * s;
+      pos[i3 + 1] = pos[p3 + 1]! + ddy * s;
+      pos[i3 + 2] = pos[p3 + 2]! + ddz * s;
+    }
+  };
+
   const solveGrab = (final: boolean) => {
     for (let g = 0; g < grabCount; g++) {
       const i = grabIndex[g]! * 3;
@@ -346,7 +475,7 @@ export function createSilk(options: MaterialOptions): SilkEngine {
     time += h;
     gustLevel *= Math.exp(-1.2 * h);
     applyAero();
-    const damp = Math.exp(-DAMPING * h);
+    const damp = Math.exp(-damping * h);
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
       prev[i3] = pos[i3]!;
@@ -372,14 +501,15 @@ export function createSilk(options: MaterialOptions): SilkEngine {
     impulse.fill(0);
     for (let it = 0; it < ITERATIONS; it++) {
       solveConstraints();
+      solveTethers();
       solveGrab(it === ITERATIONS - 1);
     }
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
       if (pinned[i]) {
-        pos[i3] = initial[i3]!;
-        pos[i3 + 1] = initial[i3 + 1]!;
-        pos[i3 + 2] = initial[i3 + 2]!;
+        pos[i3] = pinAt[i3]!;
+        pos[i3 + 1] = pinAt[i3 + 1]!;
+        pos[i3 + 2] = pinAt[i3 + 2]!;
         continue;
       }
       clampToStage(i);
@@ -421,8 +551,10 @@ export function createSilk(options: MaterialOptions): SilkEngine {
       addTo(normals, c, nx, ny, nz);
     }
     for (let r = 0; r < rows; r++) {
-      const depth = r / (rows - 1);
+      const across = r / (rows - 1);
       for (let c = 0; c < cols; c++) {
+        // Ombre along the scarf, slightly deeper toward the lower hem.
+        const shade = clamp((c / (cols - 1)) * 0.8 + across * 0.25, 0, 1);
         const i3 = (r * cols + c) * 3;
         positions[i3] = pos[i3]!;
         positions[i3 + 1] = pos[i3 + 1]!;
@@ -432,8 +564,7 @@ export function createSilk(options: MaterialOptions): SilkEngine {
         const facing = nl > 1e-12 ? Math.abs(normals[i3 + 2]! / nl) : 1;
         const sheen = 0.28 * Math.pow(facing, 6);
         for (let ch = 0; ch < 3; ch++) {
-          const base =
-            LILAC_TOP[ch]! + (BLUE_BOTTOM[ch]! - LILAC_TOP[ch]!) * depth;
+          const base = LILAC[ch]! + (BLUE[ch]! - LILAC[ch]!) * shade;
           colors[i3 + ch] = base + (SHEEN[ch]! - base) * sheen;
         }
       }
@@ -581,10 +712,33 @@ export function createSilk(options: MaterialOptions): SilkEngine {
     writeFrame();
   };
 
-  // Settle the gathered sheet once so the starting composition already hangs;
-  // the settled state becomes the reproducible reset snapshot.
+  // Drape once at construction: the flat strip hangs from its anchors at
+  // their start positions; the anchors are carried to their targets while
+  // gravity and the constraints form the swags, then the folds come to rest
+  // in still air. The settled state is the reproducible reset snapshot.
   restore();
-  for (let n = 0; n < PRESETTLE_STEPS; n++) substep(SUBSTEP);
+  damping = SETTLE_DAMPING;
+  windOn = 0;
+  for (let n = 0; n < PRESETTLE_STEPS; n++) {
+    const f = Math.min(1, n / DRAPE_STEPS);
+    const ease = f * f * (3 - 2 * f);
+    for (let i = 0; i < count; i++) {
+      if (!pinned[i]) continue;
+      for (let axis = 0; axis < 3; axis++) {
+        const j = i * 3 + axis;
+        pinAt[j] = pinFrom[j]! + (pinTo[j]! - pinFrom[j]!) * ease;
+      }
+    }
+    substep(SUBSTEP);
+  }
+  pinAt.set(pinTo);
+  for (let i = 0; i < count; i++) {
+    if (!pinned[i]) continue;
+    for (let axis = 0; axis < 3; axis++)
+      pos[i * 3 + axis] = pinTo[i * 3 + axis]!;
+  }
+  damping = DAMPING;
+  windOn = 1;
   initial.set(pos);
   restore();
 

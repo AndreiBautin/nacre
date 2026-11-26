@@ -1,8 +1,13 @@
 import { expect, test } from 'vitest';
 import {
+  SILK_ANCHORS,
   SILK_BOUNDS,
+  SILK_LENGTH,
   SILK_MAX_POINTS,
+  SILK_WIDTH,
   createSilk,
+  gridForBudget,
+  silkVertexAt,
   type SilkEngine,
 } from '../src/core/materials/silk';
 import type { MaterialInteraction, Vec3 } from '../src/core/materials/types';
@@ -11,6 +16,10 @@ const at = (engine: SilkEngine, i: number): Vec3 => {
   const p = engine.frame.positions;
   return [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!];
 };
+
+/** Vertex at material coordinates: u along the scarf, v across it. */
+const vertex = (engine: SilkEngine, u: number, v: number): number =>
+  silkVertexAt(engine.columns, engine.rows, u, v);
 
 const distance = (a: Vec3, b: Vec3): number =>
   Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -69,7 +78,7 @@ test('exposes a triangulated lilac surface within the allocation cap', () => {
 test('identical seeds and inputs reproduce identical trajectories', () => {
   const run = (seed: number) => {
     const silk = createSilk({ seed, budget: 900 });
-    const pick = at(silk, silk.columns * 20 + 10);
+    const pick = at(silk, vertex(silk, 0.2, 0.9));
     silk.step(1 / 60, input('primary', 'start', pick));
     for (let f = 0; f < 20; f++)
       silk.step(
@@ -88,17 +97,111 @@ test('identical seeds and inputs reproduce identical trajectories', () => {
   ).toEqual(Array.from(createSilk({ seed: 5, budget: 900 }).frame.positions));
 });
 
-test('pinned points never move, even under grabs and gusts', () => {
+/** Every pinned vertex with its expected world target, from SILK_ANCHORS. */
+const expectedPins = (silk: SilkEngine): Map<number, Vec3> => {
+  const pins = new Map<number, Vec3>();
+  for (const anchor of SILK_ANCHORS) {
+    const first = vertex(silk, anchor.u, anchor.v);
+    const last = vertex(silk, anchor.u, anchor.v1 ?? anchor.v);
+    const r0 = Math.floor(first / silk.columns);
+    const r1 = Math.floor(last / silk.columns);
+    const to1 = anchor.target1 ?? anchor.target;
+    for (let r = r0; r <= r1; r++) {
+      const f = r1 > r0 ? (r - r0) / (r1 - r0) : 0;
+      pins.set(
+        r * silk.columns + (first % silk.columns),
+        anchor.target.map((v, k) => v + (to1[k]! - v) * f) as unknown as Vec3,
+      );
+    }
+  }
+  return pins;
+};
+
+const maxStrain = (silk: SilkEngine): number => {
+  const { columns: c, rows: r } = silk;
+  const dx = SILK_LENGTH / (c - 1);
+  const dy = SILK_WIDTH / (r - 1);
+  let worst = 0;
+  for (let y = 0; y < r; y++)
+    for (let x = 0; x < c; x++) {
+      const i = y * c + x;
+      if (x < c - 1)
+        worst = Math.max(worst, distance(at(silk, i), at(silk, i + 1)) / dx);
+      if (y < r - 1)
+        worst = Math.max(worst, distance(at(silk, i), at(silk, i + c)) / dy);
+    }
+  return worst;
+};
+
+test('the budget picks a long scarf strip of near-square cells', () => {
+  for (const budget of [96, 400, 1024, 1600, 4096, 1e9]) {
+    const { columns, rows } = gridForBudget(budget);
+    expect(columns * rows).toBeLessThanOrEqual(
+      Math.min(SILK_MAX_POINTS, Math.max(96, budget)),
+    );
+    expect(columns).toBeGreaterThan(rows * 2.5);
+    const cell = SILK_LENGTH / (columns - 1) / (SILK_WIDTH / (rows - 1));
+    expect(cell).toBeGreaterThan(0.75);
+    expect(cell).toBeLessThan(1.33);
+  }
+  expect(gridForBudget(4096)).toEqual(gridForBudget(SILK_MAX_POINTS));
+});
+
+test('pins are exactly the uneven anchors and sit on their targets', () => {
+  for (const budget of [96, 400, 1024, 1600]) {
+    const silk = createSilk({ seed: 3, budget });
+    const pins = expectedPins(silk);
+    const flagged: number[] = [];
+    silk.pinned.forEach((flag, i) => {
+      if (flag) flagged.push(i);
+    });
+    expect(flagged.sort((a, b) => a - b)).toEqual(
+      [...pins.keys()].sort((a, b) => a - b),
+    );
+    // A gathered end through the whole width, plus two single anchors.
+    expect(flagged.length).toBe(silk.rows + 2);
+    for (const [i, target] of pins)
+      expect(distance(at(silk, i), target)).toBeLessThan(1e-6);
+  }
+  // Anchors hang at different heights: the composition is asymmetric.
+  const heights = SILK_ANCHORS.map((a) => a.target[1]);
+  expect(new Set(heights).size).toBe(heights.length);
+});
+
+test('the scarf starts as a sculptural drape, not a flat curtain', () => {
+  const silk = createSilk({ seed: 1, budget: 1024 });
+  const [knot, pinch, high] = SILK_ANCHORS.map((a) => a.target);
+  // The swag between the knot and the pinch sags below both anchors.
+  const swag = at(silk, vertex(silk, 0.15, 1));
+  expect(swag[1]).toBeLessThan(Math.min(knot![1], pinch![1]) - 0.4);
+  // Between the pinch and the high anchor the lower hem sags too.
+  const second = at(silk, vertex(silk, 0.45, 1));
+  expect(second[1]).toBeLessThan(pinch![1] - 0.3);
+  // The loose tail falls well below the anchor it hangs from.
+  const tail = at(silk, vertex(silk, 1, 0.5));
+  expect(tail[1]).toBeLessThan(high![1] - 1.6);
+  // Folds give the sheet real depth.
+  let zMin = Infinity;
+  let zMax = -Infinity;
+  for (let i = 0; i < silk.frame.count; i++) {
+    zMin = Math.min(zMin, at(silk, i)[2]);
+    zMax = Math.max(zMax, at(silk, i)[2]);
+  }
+  expect(zMax - zMin).toBeGreaterThan(0.4);
+  // Settled cloth barely stretches, thanks to long-range attachments.
+  expect(maxStrain(silk)).toBeLessThan(1.15);
+  expect(
+    maxStrain(createSilk({ seed: 1, budget: SILK_MAX_POINTS })),
+  ).toBeLessThan(1.15);
+});
+
+test('pinned points never move, even under grabs, gusts and long runs', () => {
   const silk = createSilk({ seed: 3, budget: 1024 });
-  const pins: number[] = [];
-  silk.pinned.forEach((flag, i) => {
-    if (flag) pins.push(i);
-  });
-  expect(pins.length).toBeGreaterThanOrEqual(3);
-  expect(pins.every((i) => i < silk.columns)).toBe(true);
+  const pins = [...expectedPins(silk).keys()];
   const before = pins.map((i) => at(silk, i));
-  const pin = before[1]!;
+  const pin = at(silk, vertex(silk, 0.3, 0.35));
   silk.step(1 / 60, input('primary', 'start', pin));
+  expect(silk.grabbedCount).toBeGreaterThan(0);
   for (let f = 0; f < 40; f++) {
     silk.step(
       1 / 60,
@@ -106,14 +209,34 @@ test('pinned points never move, even under grabs and gusts', () => {
     );
     silk.step(1 / 60, input('secondary', 'move', [0, 1.7, 0.2], [0.3, 0, -1]));
   }
+  silk.step(1 / 60, input('primary', 'end', pin));
+  for (let f = 0; f < 600; f++) silk.step(1 / 60);
   pins.forEach((i, n) => expect(at(silk, i)).toEqual(before[n]));
+  expect(maxStrain(silk)).toBeLessThan(1.2);
+});
+
+test('the loose tail catches the ambient breeze', () => {
+  const silk = createSilk({ seed: 12, budget: 900 });
+  const tail: number[] = [];
+  for (let r = 0; r < silk.rows; r++)
+    for (let c = Math.round(0.8 * (silk.columns - 1)); c < silk.columns; c++)
+      tail.push(r * silk.columns + c);
+  const meanZ = () =>
+    tail.reduce((sum, i) => sum + at(silk, i)[2], 0) / tail.length;
+  const still = meanZ();
+  let windy = 0;
+  for (let f = 0; f < 360; f++) {
+    silk.step(1 / 60);
+    if (f >= 120) windy += meanZ() / 240;
+  }
+  // The breeze blows toward the viewer (+z) and the tail is carried with it.
+  expect(windy).toBeGreaterThan(still + 0.05);
 });
 
 test('primary drag moves a local patch, then releases it', () => {
   const silk = createSilk({ seed: 9, budget: 1024 });
-  const cols = silk.columns;
-  const grabbed = cols * 22 + 8;
-  const far = cols * 22 + (cols - 3);
+  const grabbed = vertex(silk, 0.2, 0.9);
+  const far = vertex(silk, 0.95, 0.8);
   const pick = at(silk, grabbed);
   const farStart = at(silk, far);
 
@@ -148,7 +271,7 @@ test('a primary start far from the cloth grabs nothing', () => {
 test('a secondary gust displaces cloth locally', () => {
   const calm = createSilk({ seed: 4, budget: 900 });
   const gusty = createSilk({ seed: 4, budget: 900 });
-  const centre = calm.columns * 20 + Math.floor(calm.columns / 2);
+  const centre = vertex(calm, 0.45, 0.6);
   const point = at(calm, centre);
   gusty.step(1 / 60, input('secondary', 'start', point, [0, 0, -1]));
   calm.step(1 / 60);
@@ -209,7 +332,7 @@ test('reset restores the initial state without reallocating buffers', () => {
   const fresh = Array.from(silk.frame.positions);
   const freshColors = Array.from(silk.frame.colors);
   const { positions, colors, radii, indices } = silk.frame;
-  const pick = at(silk, silk.columns * 25 + 12);
+  const pick = at(silk, vertex(silk, 0.85, 0.5));
   silk.step(1 / 60, input('primary', 'start', pick));
   for (let f = 0; f < 50; f++)
     silk.step(1 / 60, input('primary', 'move', [pick[0] + 0.4, pick[1], 0.6]));
@@ -238,7 +361,7 @@ test('reset restores the initial state without reallocating buffers', () => {
 
 test('ambient wind keeps the free cloth gently moving under physics', () => {
   const silk = createSilk({ seed: 12, budget: 900 });
-  const i = silk.columns * (silk.rows - 1) + Math.floor(silk.columns / 2);
+  const i = vertex(silk, 1, 1);
   const samples: number[] = [];
   for (let f = 0; f < 240; f++) {
     silk.step(1 / 60);
