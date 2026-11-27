@@ -104,32 +104,34 @@ a {
 .portfolio-return {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  gap: 9px;
-  padding: 0 12px;
-  border: 1px solid #a8c0e033;
-  border-radius: 10px;
-  background: #10172580;
-  backdrop-filter: blur(12px);
-  font-size: 11px;
+  justify-content: center;
+  align-self: flex-start;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: #9baabc;
   text-decoration: none;
   pointer-events: auto;
 }
 .portfolio-return::before {
   content: '';
-  width: 7px;
-  height: 7px;
+  width: 9px;
+  height: 9px;
   border-left: 1px solid currentColor;
   border-bottom: 1px solid currentColor;
-  transform: rotate(45deg);
+  transform: translateX(2px) rotate(45deg);
 }
 .portfolio-return:hover {
   color: #e4eaf4;
+  background: #a8c0e00a;
+  filter: drop-shadow(0 0 6px currentColor);
 }
 .portfolio-return:focus-visible {
   outline: 2px solid currentColor;
-  outline-offset: 4px;
+  outline-offset: 2px;
 }
 .brand-mark {
   width: 38px;

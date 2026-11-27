@@ -131,3 +131,7 @@ the gel its translucent body. The material never moves the camera or substitutes
 a fixed mesh.
 `ui/app.ts` starts Slime playback unless reduced motion is set; Pause stops the
 solver, and an explicit `?material=slime` link selects it for an existing project.
+
+The demo return is an unboxed chevron with a 44px hit area, keyboard focus ring,
+accessible project-specific label and a Back to portfolio tooltip. Hover adds a
+subtle glow; no persistent Portfolio text competes with the scene.
