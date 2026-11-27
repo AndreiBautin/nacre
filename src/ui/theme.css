@@ -101,6 +101,36 @@ a {
   color: #d2e1ef;
   text-shadow: 0 0 25px #b5c1ce26;
 }
+.portfolio-return {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid #a8c0e033;
+  border-radius: 10px;
+  background: #10172580;
+  backdrop-filter: blur(12px);
+  font-size: 11px;
+  color: #9baabc;
+  text-decoration: none;
+  pointer-events: auto;
+}
+.portfolio-return::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-left: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.portfolio-return:hover {
+  color: #e4eaf4;
+}
+.portfolio-return:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
 .brand-mark {
   width: 38px;
   height: 38px;

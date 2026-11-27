@@ -65,6 +65,7 @@ export function markup(): string {
   ).join('');
   return `
   <header class="topbar">
+    <a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio">Portfolio</a>
     <a class="brand" href="/" aria-label="Nacre sculpture studio home"><svg class="brand-mark" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M6 12C14 1 31 8 29 21S8 36 6 23 24 8 29 16M6 12C10 23 24 27 29 21M6 23C12 14 22 9 29 16"/></svg><span>NACRE<span class="brand-sub">Liquid sculpture studio</span></span></a>
 
     <div class="project-name"><input id="project-name" aria-label="Project name" value="Untitled sculpture" maxlength="80" spellcheck="false"><span>Personal studio</span></div>

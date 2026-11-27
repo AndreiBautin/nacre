@@ -1,4 +1,5 @@
 import { markup, icons } from './markup';
+import { portfolioHref } from './portfolio';
 import { Studio } from '../application/studio';
 import {
   cameraBasis,
@@ -25,6 +26,9 @@ import { StudioAudio } from '../platform/audio';
 import { encodeImage, thumbnailData } from '../platform/image';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = markup();
+document
+  .querySelector<HTMLAnchorElement>('#portfolio-return')
+  ?.setAttribute('href', portfolioHref(window.location));
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`Missing studio control: ${id}`);

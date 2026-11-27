@@ -1,5 +1,15 @@
 # Architecture
 
+## Portfolio return
+
+Both the material playground and archive editor expose a same-tab Portfolio
+anchor to `https://andreibautin.github.io/#nacre`. `src/ui/portfolio.ts` switches
+to `http://127.0.0.1:4357/#nacre` only on this app's exact HTTP loopback origin
+and pinned port 4386. The href is wired before GPU startup; failures leave it
+usable. No referrer, arbitrary return URL, automatic reset or storage write is
+involved. URL tests cover hosted and local destinations and lookalikes; native
+navigation/fullscreen acceptance is separate.
+
 ## Material playground integration
 
 The ten-material playground is the default. `?studio=legacy` opens the preserved

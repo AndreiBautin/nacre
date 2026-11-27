@@ -1,4 +1,5 @@
 import './playground.css';
+import { portfolioHref } from './portfolio';
 import { materialScenes } from '../application/materials';
 import { cameraBasis, pointOnPlane, pointerRay } from '../core/camera';
 import type { Camera, Vec3 } from '../core/project';
@@ -20,7 +21,7 @@ const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing application mount.');
 root.innerHTML = `<main class="playground" aria-label="NACRE material playground">
   <canvas id="material-stage" aria-label="Interactive material. Drag to shape it. Right-drag to orbit. Scroll to zoom."></canvas>
-  <header class="playground-header"><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
+  <header class="playground-header"><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio">Portfolio</a></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
   <nav class="material-dock" aria-label="Materials">${materialScenes.map((scene, index) => `<button data-material="${scene.id}" aria-label="${scene.name}" title="${scene.name} (${(index + 1) % 10})" aria-pressed="false" style="--swatch:${scene.color}"><img src="/materials/${scene.id}.png" alt="" width="72" height="54" draggable="false"><span>${scene.id === 'magnetic-particles' ? 'MAGNETIC' : scene.id === 'liquid-metal' ? 'METAL' : scene.name}</span></button>`).join('')}</nav>
@@ -28,6 +29,9 @@ root.innerHTML = `<main class="playground" aria-label="NACRE material playground
   <a class="playground-help" href="./?studio=legacy">SCULPTURE ARCHIVE ↗</a>
   <div class="playground-error" id="material-error" role="alert" hidden></div>
 </main>`;
+root
+  .querySelector<HTMLAnchorElement>('#portfolio-return')
+  ?.setAttribute('href', portfolioHref(window.location));
 const element = <T extends HTMLElement>(id: string): T => {
   const result = document.getElementById(id);
   if (!result) throw new Error(`Missing control ${id}`);
