@@ -1,5 +1,32 @@
 # Acceptance evidence
 
+## November 27 three-material curation
+
+The integrated local gate passed 173 tests in 18 files. The main playground
+now exposes only Slime, Clay and Ice, in that order; internal engines and the
+archive remain intact. Curated selection tests cover removed/unknown URL
+fallback and indexing independently of the full registry.
+
+Native Chrome was refreshed in the existing fullscreen window. The stage
+showed exactly three equal-width thin-rule text choices without thumbnails or
+a rounded dock. Ice, Clay and Slime were viewed; clicking Clay updated both
+the scene and active rule. Keys 3, 2 and 1 selected Ice, Clay and Slime with
+matching URL changes; keys 4 and 0 left Ice selected. Slime was left playing
+in fullscreen. Native screenshots showed clear labels, interaction subtitles
+and selected rules at the desktop size.
+
+Grok's frozen implementation review caught a narrow-screen mismatch: hints
+remained visible where the portfolio hides them. Integration now hides the
+hints below 600px, uses 10px top padding there, and matches the combined short
+phone inset. This CSS correction was reviewed in source; phone appearance
+remains unverified natively.
+
+A native attempt to enter a retired scene URL did not navigate successfully,
+so retired-URL fallback is supported by automated tests and code inspection,
+not claimed as browser acceptance. Mobile wrapping, device loss, OS reduced
+motion and other browsers were not exercised in this revision. No public
+push or deployment was performed.
+
 ## November 27 local entry and portfolio handoff
 
 Native Chrome on the existing fullscreen window verified the revised return

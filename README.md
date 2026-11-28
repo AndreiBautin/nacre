@@ -1,7 +1,7 @@
 # NACRE
 
-Interactive materials in a fullscreen WebGPU playground. Grab gel, shape clay,
-gather magnetic grains, disturb smoke, pop foam, lift silk, pour sand and fracture ice.
+Three interactive materials in a fullscreen WebGPU playground: stretch Slime,
+shape Clay and fracture Ice.
 
 Run `start-app.bat`, then open http://127.0.0.1:4386/.
 Requires Node 24 and a current desktop browser with WebGPU. For development,
@@ -13,11 +13,14 @@ the shading. The camera moves only when you orbit or zoom.
 
 Drag to interact, Shift for the scene's alternate action, right-drag to orbit,
 and scroll to zoom. The controls reset, pause, inspect particles and enter
-fullscreen. Number keys select materials, P toggles particles, Space pauses,
+fullscreen. Keys 1, 2 and 3 select Slime, Clay and Ice; P toggles particles, Space pauses,
 and R resets. Reduced motion starts paused; hidden tabs stop simulation and GPU work.
 
-All ten material scenes are integrated locally. These changes have not been
-published by this run. The existing public release is at:
+The main stage uses three unboxed, thin-rule bottom choices, matching the
+portfolio's scene navigation. Removed material URLs return to Slime. The other
+engines remain in source with their regression coverage; they are not exposed
+by the playground. These local changes have not been published by this run.
+The existing public release is at:
 https://liquid-sculpture-studio.andreibautin94.chatgpt.site.
 
 The Sculpture Archive control (`?studio=legacy`) preserves the existing IndexedDB and `.molt`, `.construct`

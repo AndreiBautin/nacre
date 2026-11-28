@@ -1,6 +1,21 @@
 # NACRE material playground
 
-The user approved all ten material scenes: ferrofluid, slime, sand, liquid
+## Current curation, November 27
+
+The main stage now offers Slime, Clay and Ice only, in that order, using three
+equal-width bottom text choices with thin active rules. Keys 1–3 select those
+same scenes; other digits do nothing. Removed or unknown scene URLs fall back
+to Slime and are canonicalized. The internal registry and engine tests retain
+all ten implementations. The archive, IndexedDB and backup formats are unchanged.
+
+For this revision, Claude owns UI curation and navigation, Grok independently
+reviews URL/keyboard/compatibility and the final frozen implementation, and
+Codex owns docs, integration and native acceptance. Earlier assignments below
+describe the original engine build, not current ownership.
+
+## Original implementation, November 25
+
+The user originally approved all ten material scenes: ferrofluid, slime, sand, liquid
 metal, silk, foam, clay, smoke, ice, and magnetic particles. Each scene needs
 recognizable physical behavior, immediate pointer interaction, and a useful
 starting composition. A fullscreen stage, compact selector, reset, and a short
@@ -35,7 +50,8 @@ All ten actual engines are registered and the default entry now opens this
 fullscreen material playground. The Sculpture Archive control opens
 `?studio=legacy`, retaining the original editor, IndexedDB, backups and editing
 tools. Opening the playground does not overwrite a restored archive project.
-Existing `?playground=1&scene=...` links remain valid.
+At that milestone, existing `?playground=1&scene=...` links remained valid;
+the November 27 curation above supersedes that policy for removed scenes.
 
 Sand now keeps a volumetric dune across particle budgets and settles without
 continuous creep at the UI budget. Ice has actual bonded fracture, fragment-level

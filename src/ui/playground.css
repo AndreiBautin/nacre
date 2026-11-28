@@ -263,8 +263,11 @@
   .material-dock span {
     font-size: 12px;
   }
+  .material-dock button {
+    padding-top: 10px;
+  }
   .material-dock small {
-    font-size: 10px;
+    display: none;
   }
 }
 @media (max-height: 640px) {
@@ -279,6 +282,11 @@
   }
   .playground-status {
     bottom: 110px;
+  }
+}
+@media (max-width: 600px) and (max-height: 640px) {
+  .material-dock {
+    bottom: 60px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

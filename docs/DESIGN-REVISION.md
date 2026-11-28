@@ -1,5 +1,12 @@
 # Current direction: NACRE
 
+November 27 curated materials: the main playground offers only Slime, Clay
+and Ice, in that order. Match the portfolio and TERRA bottom navigation with
+three equal-width, unboxed text choices and thin active rules. Remove the
+thumbnail dock. Keep the other engines and their tests in source, preserving
+the archive and existing saved-project formats. Removed scene URLs fall back
+to Slime. This supersedes the ten-scene presentation requirement below.
+
 November 27 portfolio polish: use a quiet entry reveal and the same return
 chevron presentation as TERRA. Replace the two-tone horizontal stage split
 with a seamless, stylized navy and pearlescent studio backdrop. The material

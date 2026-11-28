@@ -24,8 +24,9 @@ it does not delay a successful frame. The reveal only runs once.
 
 ## Material playground integration
 
-The ten-material playground is the default. `?studio=legacy` opens the preserved
-sculpture editor; existing `?playground=1` scene links remain compatible.
+The curated Slime, Clay and Ice playground is the default. `?studio=legacy`
+opens the preserved sculpture editor. `?playground=1` links remain compatible;
+removed or unknown scene IDs resolve to Slime and the URL is canonicalized.
 `src/main.ts` selects `src/ui/playground.ts`, whose fullscreen stage selects an
 engine from `src/application/materials.ts`. A pointer down establishes a picking
 plane from actual particles. Start/end edges are queued across animation frames,
@@ -41,7 +42,7 @@ billboards in `material-shaders.ts`; cloth/fragment geometry uses actual indexed
 triangles. The camera moves only on right-drag or scroll. Hidden tabs stop GPU
 work; reduced-motion starts paused and can be overridden by an explicit Play.
 
-Ten scenes are registered: slime, clay, liquid metal, ferrofluid, magnetic
+Ten engines remain registered internally: slime, clay, liquid metal, ferrofluid, magnetic
 particles, smoke, foam, silk, sand and ice. Sand uses real grain contacts; ice
 stores fracture bonds and moving fragments. Both settle with bounded sleeping.
 Ferrofluid uses an indexed physical heightfield and floor skirt; it is a bounded
@@ -63,7 +64,11 @@ a held gesture once, disables the material dock, reset, pause, and particle
 controls, and ignores later material, reset, pause, and particle shortcuts.
 The status stays `GPU DISCONNECTED`. Reload and the archive link stay usable.
 The page does not reset or rebuild the engine on its own. The ten material
-engines and the legacy editor are unchanged.
+engines and the legacy editor are unchanged. Playground selection is a UI
+curation over that registry; bottom choices, initial URL resolution and numeric
+keys share the three-scene order. Dormant engines cannot be selected through
+the playground's URLs or keyboard. Their simulation and GPU tests remain useful
+regression coverage, not a claim that all ten are offered in the main UI.
 
 Core rules hold versioned project schemas, anchored particle invariants, and
 history. Application commands connect those rules to platform GPU, file, and

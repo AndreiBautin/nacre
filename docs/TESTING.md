@@ -15,6 +15,12 @@ must be checked separately from a local Windows gate.
 
 ## What the checks protect
 
+- Playground curation tests protect the offered Slime/Clay/Ice order, numeric
+  selection and the fallback for removed or unknown scene URLs. The full
+  internal registry remains under simulation and GPU coverage, even for engines
+  no longer offered in the UI. Tab appearance, focus and actual scene switching
+  also require native acceptance; source checks alone do not prove the layout.
+
 - Entry tests cover the first-frame reveal, immediate failure and reduced-motion
   paths, persisted restoration and the bounded fallback. They check that the
   document supplies the boot background and the return anchor precedes the brand.
@@ -62,8 +68,9 @@ queued while paused are applied together on the next playing frame and finish
 on `end`, including silk, clay, and magnetic contacts. Hover materials still
 follow an uncaptured pointer when no gesture is owned. Native browser touch
 and appearance acceptance remain pending.
-Material keys are bound through `bindMaterialShortcuts`. A press of 1–0, R, P
-or Space runs once. Key repeat, modifier chords, `defaultPrevented` events,
+Material keys are bound through `bindMaterialShortcuts`. Numeric events resolve
+through the curated list: 1–3 select Slime, Clay and Ice; other number keys do
+nothing in the playground. R, P or Space runs once. Key repeat, modifier chords, `defaultPrevented` events,
 and editable fields do not reset, pause or switch materials. Space and Enter
 on a focused button stay with that button. The fullscreen control copies its
 label, title and pressed state from `fullscreenchange`, including Escape and
