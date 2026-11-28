@@ -32,6 +32,9 @@ must be checked separately from a local Windows gate.
   and gusts. They do not infer physics from a changing shader image.
 - Native GPU tests execute the production renderer and WGSL. Every registered
   material must differ visibly from its empty stage, with no validation errors.
+  Empty-stage captures check the portfolio's display RGB `(3, 9, 7)` across
+  both playground draw paths and camera angles. This replaces the superseded
+  pearlescent gradient/contact-pool expectations; material checks remain.
   Additional checks cover matte clay, mesh transmission, distinct draw paths,
   particle inspection without state changes, and exact cached paused rendering.
 - The archive suite retains import/storage round trips, bounded unknown input,

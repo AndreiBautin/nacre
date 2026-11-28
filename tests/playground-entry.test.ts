@@ -80,13 +80,17 @@ test('a frame that never arrives cannot hold the entry beyond its bound', () => 
   expect(classes.has(ENTERING_CLASS)).toBe(false);
 });
 
-test('navy boot backdrop is painted by the document before any script', () => {
+test('portfolio boot backdrop is painted by the document before any script', () => {
   const html = readFileSync('index.html', 'utf8');
   expect(html).toContain('<html lang="en" class="nacre-boot">');
   const style = html.indexOf('html.nacre-boot body');
   expect(style).toBeGreaterThan(0);
   expect(style).toBeLessThan(html.indexOf('<script'));
-  expect(html).toMatch(/background: #070b13/);
+  expect(html).toMatch(/background: #030907/);
+  expect(html).toContain('<meta name="theme-color" content="#030907" />');
+  expect(readFileSync('src/ui/playground.css', 'utf8')).toMatch(
+    /background: #030907/,
+  );
   expect(html).not.toMatch(/requestFullscreen/);
 });
 

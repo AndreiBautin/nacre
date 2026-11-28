@@ -1,5 +1,10 @@
 # Current direction: NACRE
 
+November 27 background correction: match the portfolio's flat dark background,
+display sRGB `#030907`, during boot, entry and the rendered playground. Remove
+the pearlescent gradients and decorative floor pool. Keep material lighting,
+interaction and the archive presentation. This supersedes the backdrop below.
+
 November 27 curated materials: the main playground offers only Slime, Clay
 and Ice, in that order. Match the portfolio and TERRA bottom navigation with
 three equal-width, unboxed text choices and thin active rules. Remove the

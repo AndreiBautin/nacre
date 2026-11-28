@@ -12,7 +12,7 @@ navigation/fullscreen acceptance is separate.
 
 ## Entry presentation
 
-`index.html` paints the navy boot background before loading scripts. The archive
+`index.html` paints the portfolio's `#030907` boot background before loading scripts. The archive
 route in `src/main.ts` removes that boot class and keeps its existing gallery.
 The material playground mounts its return anchor before requesting a renderer.
 `src/ui/playground-entry.ts` keeps the canvas transparent until the first
@@ -51,11 +51,10 @@ The particle toggle draws the same frame positions without changing simulation
 state. Paused scenes redraw only after view, scene or mode changes, reusing the
 existing density volume when geometry has not changed.
 The playground background pass in `src/platform/material-shaders.ts` and the
-custom-volume transmission background in `src/platform/shaders.ts` use the same
-analytic studio lighting: navy, teal and lilac gradients with broad curved folds
-and a soft contact pool at the material floor. The background has no time input,
-texture download or separate animation loop. The archive's original background
-function remains separate.
+custom-volume transmission background in `src/platform/shaders.ts` match the
+portfolio's flat display color `#030907`. Material lighting remains separate
+from the backdrop. There is no backdrop time input, texture download or separate
+animation loop. The archive's original background function remains separate.
 The experimental route does not touch IndexedDB, migrate saved
 projects, or change existing sculpture snapshots. The archive link opens the
 old editor and its saved projects.

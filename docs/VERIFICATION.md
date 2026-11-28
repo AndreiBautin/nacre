@@ -1,5 +1,27 @@
 # Acceptance evidence
 
+## November 27 portfolio background match
+
+The portfolio stylesheet defines its dark background as `#030907`. NACRE now
+uses that color in the boot document, theme metadata and playground CSS. Both
+GPU backdrop paths share `portfolioBackdrop` from `src/platform/shaders.ts`,
+which inverts the existing tone curve to emit display bytes `(3, 9, 7)`.
+Custom-volume misses skip the vignette; material lighting and the legacy
+archive backdrop remain unchanged. The gradients and contact pool are removed.
+
+Native Chrome showed the portfolio's NACRE scene, then Open NACRE navigated in
+the same fullscreen window. The rendered Slime scene had a visually matching
+flat background, with no navy/lilac field. This is visual acceptance, not a
+colorimeter measurement. GPU captures check every empty pixel within one
+channel of the target on five draw styles at four camera angles, plus the
+custom-volume path at four angles. The superseded pool test was removed.
+
+The sand contrast check previously counted backdrop pixels in its dark band.
+With the flat backdrop excluded, its shaded-grain band is now below luma 100
+rather than 72; coverage and bright-grain requirements remain. No grain shader
+changed. The complete local gate passed 172 tests in 18 files. These changes
+remain local; no public push or deployment was performed.
+
 ## November 27 three-material curation
 
 The integrated local gate passed 173 tests in 18 files. The main playground

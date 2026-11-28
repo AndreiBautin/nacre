@@ -1,7 +1,7 @@
 .playground {
   position: fixed;
   inset: 0;
-  background: #070b13;
+  background: #030907;
   color: #dbe3ef;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   overflow: hidden;
@@ -20,7 +20,7 @@
   opacity: 1;
   transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* Entry: the opaque stage waits over the navy backdrop for its first
+/* Entry: the opaque stage waits over the portfolio backdrop for its first
    material frame (playground-entry.ts), then arrives once. */
 .playground.is-entering canvas {
   opacity: 0;
