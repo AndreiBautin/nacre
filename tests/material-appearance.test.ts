@@ -9,7 +9,6 @@ import {
 } from '../src/core/materials/ferrofluid';
 import { createFoam } from '../src/core/materials/foam';
 import { createSmoke } from '../src/core/materials/smoke';
-import { cameraBasis } from '../src/core/camera';
 import type { Camera } from '../src/core/project';
 import type { MaterialFrame } from '../src/core/materials/types';
 
@@ -145,76 +144,6 @@ test('ferrofluid settles into a shallow disc with separated spikes', () => {
   expect(spikes).toBeGreaterThan(6);
   expect(spikes).toBeLessThan(50);
 });
-
-test('the stage has a soft contact pool without a horizon or bright rim', async () => {
-  const width = 512;
-  const height = 384;
-  const pixels = await capture(blankFrame('grains'), 'floor-stage');
-  const { eye, forward, right, up } = cameraBasis(camera);
-  const aspect = width / height;
-  const hits: { radius: number; lum: number }[] = [];
-  const rowMean: number[] = [];
-  for (let py = 0; py < height; py += 1) {
-    let sum = 0;
-    for (let px = 0; px < width; px += 1) {
-      const index = (py * width + px) * 4;
-      sum += luma(pixels, index);
-      // Image row 0 is the top; shader NDC +y is up.
-      const nx = ((px + 0.5) / width) * 2 - 1;
-      const ny = 1 - ((py + 0.5) / height) * 2;
-      const rdx = forward[0] + (right[0] * nx * aspect + up[0] * ny) * 0.4142;
-      const rdy = forward[1] + (right[1] * nx * aspect + up[1] * ny) * 0.4142;
-      const rdz = forward[2] + (right[2] * nx * aspect + up[2] * ny) * 0.4142;
-      const scale = Math.hypot(rdx, rdy, rdz);
-      const dy = rdy / scale;
-      if (dy > -0.02) continue;
-      const dirx = rdx / scale;
-      const dirz = rdz / scale;
-      const t = (-1.25 - eye[1]) / dy;
-      if (t <= 0) continue;
-      hits.push({
-        radius: Math.hypot(eye[0] + dirx * t, eye[2] + dirz * t),
-        lum: luma(pixels, index),
-      });
-    }
-    rowMean.push(sum / width);
-  }
-  expect(hits.length).toBeGreaterThan(8_000);
-  const band = (min: number, max: number) => {
-    let total = 0;
-    let count = 0;
-    let bright = 0;
-    for (const hit of hits) {
-      if (hit.radius < min || hit.radius >= max) continue;
-      total += hit.lum;
-      count += 1;
-      if (hit.lum >= 70) bright += 1;
-    }
-    return { mean: count === 0 ? Number.NaN : total / count, count, bright };
-  };
-  const contact = band(0, 0.55);
-  const inside = band(1.15, 1.7);
-  const ring = band(1.9, 2.16);
-  const outside = band(2.35, 2.9);
-  expect(contact.count).toBeGreaterThan(80);
-  expect(inside.count).toBeGreaterThan(80);
-  expect(ring.count).toBeGreaterThan(80);
-  expect(outside.count).toBeGreaterThan(40);
-  expect(contact.mean).toBeLessThan(ring.mean - 1.5);
-  expect(ring.mean).toBeLessThan(Math.max(inside.mean, outside.mean) + 2);
-  expect(ring.mean).toBeLessThan(48);
-  expect(ring.bright).toBe(0);
-  let maxStep = 0;
-  for (let y = 1; y < rowMean.length; y += 1) {
-    maxStep = Math.max(maxStep, Math.abs(rowMean[y]! - rowMean[y - 1]!));
-  }
-  expect(maxStep).toBeLessThan(4);
-  const center = band(0, 0.35);
-  const shoulder = band(1.4, 1.75);
-  expect(center.count).toBeGreaterThan(40);
-  expect(center.mean).toBeLessThan(shoulder.mean - 2);
-  expect(errors).toEqual([]);
-}, 30000);
 
 function opticSheet(transmission: number, metalness: number): MaterialFrame {
   return {

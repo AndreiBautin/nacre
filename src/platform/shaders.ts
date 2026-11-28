@@ -155,6 +155,22 @@ export const volumeShader = /* wgsl */ `
   textureStore(volume, id, vec4f(density,frozen,0,1));
 }
 `;
+/**
+ * Playground-only backdrop: the portfolio's flat #030907, expressed as the
+ * linear pre-tone colour that this file's ACES fit and 1/2.2 encode map back
+ * to display bytes [3, 9, 7]. Shared with material-shaders.ts so both
+ * playground paths agree. The archive's background() is separate.
+ */
+export const PORTFOLIO_BACKDROP_RGB = [3, 9, 7] as const;
+export const portfolioBackdrop = /* wgsl */ `
+fn portfolioBackdrop()->vec3f {
+  let display=vec3f(${PORTFOLIO_BACKDROP_RGB.map((c) => `${c}.0`).join(',')})/255.0;
+  let y=pow(display,vec3f(2.2));
+  let a=2.51-2.43*y;
+  let b=.03-.59*y;
+  let c=-.14*y;
+  return (-b+sqrt(b*b-4.0*a*c))/(2.0*a);
+}`;
 export const renderShader =
   common +
   /* wgsl */ `
@@ -183,35 +199,9 @@ fn environment(d: vec3f, rough: f32) -> vec3f {
   col+=vec3f(1.0)*rim*2.0;
   return col*u.eye.w;
 }
-fn studioBackdrop(ro: vec3f, rd: vec3f, floorY: f32) -> vec3f {
-  let y=rd.y;
-  let band=y+.24*rd.x-.18*sin(rd.z*2.4+rd.x*1.8);
-  var col=mix(vec3f(.004,.008,.018),vec3f(.022,.034,.062),smoothstep(-1.05,.92,band));
-  col=mix(col,vec3f(.003,.005,.012),smoothstep(.22,1.0,rd.x*rd.x+rd.z*rd.z));
-  let fold=sin(dot(rd,vec3f(1.15,.55,-.72))+band*1.8);
-  let fold2=sin(dot(rd,vec3f(-.48,.92,.66))*1.6+band);
-  let satin=smoothstep(-.25,.78,fold)*.62+smoothstep(-.05,.9,fold2)*.38;
-  col+=vec3f(.020,.030,.034)*satin;
-  let teal=exp(-(band+.16)*(band+.16)*8.0)*exp(-(rd.z-.28)*(rd.z-.28)*2.6);
-  let lilac=exp(-(band-.30)*(band-.30)*7.0)*exp(-(rd.x+.22)*(rd.x+.22)*2.8);
-  col+=vec3f(.016,.058,.050)*teal;
-  col+=vec3f(.056,.018,.064)*lilac;
-  let sheen=exp(-band*band*3.6);
-  col+=vec3f(.012,.016,.022)*sheen*(.35+.65*satin);
-  if(rd.y<-.02){
-    let t=(floorY-ro.y)/rd.y;
-    if(t>0.0){
-      let p=ro+rd*t;
-      let pool=exp(-dot(p.xz,p.xz)*.10);
-      let weight=1.0-smoothstep(-.50,-.02,rd.y);
-      col*=1.0-pool*.62*weight;
-      col+=vec3f(.006,.009,.015)*exp(-dot(p.xz,p.xz)*.028)*weight*(1.0-pool);
-    }
-  }
-  return col;
-}
+${portfolioBackdrop}
 fn backgroundAt(ro: vec3f, rd: vec3f, floorY: f32) -> vec3f {
-  return studioBackdrop(ro, rd, floorY);
+  return portfolioBackdrop();
 }
 fn background(ro: vec3f, rd: vec3f) -> vec3f {
   var col=mix(vec3f(.004,.007,.014),vec3f(.018,.028,.052),smoothstep(-.5,.8,rd.y));
@@ -369,7 +359,8 @@ fn shade(uv:vec2f)->vec3f {
       col=mix(col,col*vec3f(.8,.95,1.1)+vec3f(.02,.045,.08),frozen*.55);
     }
   }
-  let vignette = 1.0 - .18 * dot(uv-.5,uv-.5);
+  // The playground backdrop stays flat so it meets the portfolio exactly.
+  let vignette = select(1.0 - .18 * dot(uv-.5,uv-.5), 1.0, !hit && u.optics.z>.5);
   col = pow(aces(col*vignette),vec3f(1.0/2.2));
   return col;
 }

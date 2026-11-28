@@ -1,3 +1,5 @@
+import { portfolioBackdrop } from './shaders';
+
 export const materialShader = /* wgsl */ `
 struct Params { eye:vec4f, forward:vec4f, right:vec4f, up:vec4f, settings:vec4f }
 struct Point { p:vec4f, color:vec4f }
@@ -21,33 +23,7 @@ fn project(p:vec3f)->vec4f {
   let point=points[v];
   return Vertex(project(point.p.xyz),vec2f(0),point.p.xyz,point.color,point.p.w,normals[v].n.xyz);
 }
-fn studioBackdrop(ro:vec3f, rd:vec3f, floorY:f32)->vec3f {
-  let y=rd.y;
-  let band=y+.24*rd.x-.18*sin(rd.z*2.4+rd.x*1.8);
-  var col=mix(vec3f(.004,.008,.018),vec3f(.022,.034,.062),smoothstep(-1.05,.92,band));
-  col=mix(col,vec3f(.003,.005,.012),smoothstep(.22,1.0,rd.x*rd.x+rd.z*rd.z));
-  let fold=sin(dot(rd,vec3f(1.15,.55,-.72))+band*1.8);
-  let fold2=sin(dot(rd,vec3f(-.48,.92,.66))*1.6+band);
-  let satin=smoothstep(-.25,.78,fold)*.62+smoothstep(-.05,.9,fold2)*.38;
-  col+=vec3f(.020,.030,.034)*satin;
-  let teal=exp(-(band+.16)*(band+.16)*8.0)*exp(-(rd.z-.28)*(rd.z-.28)*2.6);
-  let lilac=exp(-(band-.30)*(band-.30)*7.0)*exp(-(rd.x+.22)*(rd.x+.22)*2.8);
-  col+=vec3f(.016,.058,.050)*teal;
-  col+=vec3f(.056,.018,.064)*lilac;
-  let sheen=exp(-band*band*3.6);
-  col+=vec3f(.012,.016,.022)*sheen*(.35+.65*satin);
-  if(rd.y<-.02){
-    let t=(floorY-ro.y)/rd.y;
-    if(t>0.0){
-      let p=ro+rd*t;
-      let pool=exp(-dot(p.xz,p.xz)*.10);
-      let weight=1.0-smoothstep(-.50,-.02,rd.y);
-      col*=1.0-pool*.62*weight;
-      col+=vec3f(.006,.009,.015)*exp(-dot(p.xz,p.xz)*.028)*weight*(1.0-pool);
-    }
-  }
-  return col;
-}
+${portfolioBackdrop}
 fn tone(c:vec3f)->vec3f {
   let v=max(c,vec3f(0));
   return pow(clamp((v*(2.51*v+.03))/(v*(2.43*v+.59)+.14),vec3f(0),vec3f(1)),vec3f(1.0/2.2));
@@ -153,9 +129,6 @@ struct Background { @builtin(position) position:vec4f,@location(0) uv:vec2f }
   return Background(vec4f(uv*2.0-1.0,.99999,1),uv);
 }
 @fragment fn backgroundFragment(v:Background)->@location(0) vec4f {
-  let xy=(v.uv*2.0-1.0)*vec2f(u.forward.w,1.0);
-  let ray=normalize(u.forward.xyz+(u.right.xyz*xy.x+u.up.xyz*xy.y)*.4142);
-  let c=studioBackdrop(u.eye.xyz,ray,-1.25);
-  return vec4f(tone(c),1);
+  return vec4f(tone(portfolioBackdrop()),1);
 }
 `;

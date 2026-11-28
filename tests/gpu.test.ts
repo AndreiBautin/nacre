@@ -566,101 +566,44 @@ test('workspace-edge anchors survive GPU readback, archive restore, and reload',
   expect(errors).toEqual([]);
 }, 30000);
 
-test('custom volume backdrop differs from the legacy editor and stays continuous', async () => {
+test('custom volume backdrop is the flat portfolio colour while the legacy editor keeps its own', async () => {
   engine.load(new Float32Array([0, 30, 0, 0, 0, 0, 0, 0]));
   engine.brush.active = false;
   const view = { ...settings, material: 'chrome' as const, gravity: false };
+  const surface = {
+    color: [0.1, 0.45, 0.32] as [number, number, number],
+    roughness: 0.12,
+    metalness: 0,
+    transmission: 0.4,
+  };
   const legacy = await engine.capture(view, 160, 120);
-  const custom = await engine.capture(
-    {
-      ...view,
-      surface: {
-        color: [0.1, 0.45, 0.32],
-        roughness: 0.12,
-        metalness: 0,
-        transmission: 0.4,
-      },
-    },
-    160,
-    120,
-  );
-  let differ = 0;
-  let maxStep = 0;
-  let prev = 0;
-  const width = 160;
-  for (let y = 0; y < 120; y++) {
-    let sum = 0;
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      const legacyLum = (legacy[i]! + legacy[i + 1]! + legacy[i + 2]!) / 3;
-      const customLum = (custom[i]! + custom[i + 1]! + custom[i + 2]!) / 3;
-      if (Math.abs(legacyLum - customLum) > 6) differ++;
-      sum += customLum;
-    }
-    const mean = sum / width;
-    if (y > 0) maxStep = Math.max(maxStep, Math.abs(mean - prev));
-    prev = mean;
+  let legacyDiffers = 0;
+  for (let i = 0; i < legacy.length; i += 4)
+    if (
+      Math.abs(legacy[i]! - 3) +
+        Math.abs(legacy[i + 1]! - 9) +
+        Math.abs(legacy[i + 2]! - 7) >
+      6
+    )
+      legacyDiffers++;
+  expect(legacyDiffers).toBeGreaterThan(400);
+  const cameras = [
+    view.camera,
+    { yaw: Math.PI / 2, pitch: 0.23, distance: 6.4 },
+    { yaw: -2.4, pitch: 1.15, distance: 4 },
+    { yaw: 1.1, pitch: -0.65, distance: 10 },
+  ];
+  for (const [c, camera] of cameras.entries()) {
+    const custom = await engine.capture({ ...view, camera, surface }, 160, 120);
+    let worst = 0;
+    for (let i = 0; i < custom.length; i += 4)
+      worst = Math.max(
+        worst,
+        Math.abs(custom[i]! - 3),
+        Math.abs(custom[i + 1]! - 9),
+        Math.abs(custom[i + 2]! - 7),
+      );
+    expect(worst, `camera ${c}`).toBeLessThanOrEqual(1);
   }
-  expect(differ).toBeGreaterThan(400);
-  expect(maxStep).toBeLessThan(5);
-  const again = await engine.capture(
-    {
-      ...view,
-      surface: {
-        color: [0.1, 0.45, 0.32],
-        roughness: 0.12,
-        metalness: 0,
-        transmission: 0.4,
-      },
-    },
-    160,
-    120,
-  );
-  expect(Array.from(again)).toEqual(Array.from(custom));
-  const side = await engine.capture(
-    {
-      ...view,
-      camera: { yaw: Math.PI / 2, pitch: 0.23, distance: 6.4 },
-      surface: {
-        color: [0.1, 0.45, 0.32],
-        roughness: 0.12,
-        metalness: 0,
-        transmission: 0.4,
-      },
-    },
-    width,
-    120,
-  );
-  const height = 120;
-  let maxRow = 0;
-  let prevRow = 0;
-  const columnMean: number[] = [];
-  for (let x = 0; x < width; x++) {
-    let sum = 0;
-    for (let y = 0; y < height; y++) {
-      const i = (y * width + x) * 4;
-      sum += (side[i]! + side[i + 1]! + side[i + 2]!) / 3;
-    }
-    columnMean.push(sum / height);
-  }
-  let maxColumn = 0;
-  for (let x = 1; x < width; x++) {
-    maxColumn = Math.max(
-      maxColumn,
-      Math.abs(columnMean[x]! - columnMean[x - 1]!),
-    );
-  }
-  for (let y = 0; y < height; y++) {
-    let sum = 0;
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      sum += (side[i]! + side[i + 1]! + side[i + 2]!) / 3;
-    }
-    const mean = sum / width;
-    if (y > 0) maxRow = Math.max(maxRow, Math.abs(mean - prevRow));
-    prevRow = mean;
-  }
-  expect(maxRow).toBeLessThan(3);
-  expect(maxColumn).toBeLessThan(3);
   expect(errors).toEqual([]);
 }, 30000);
