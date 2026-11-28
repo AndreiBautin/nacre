@@ -281,3 +281,78 @@ test('sand grains keep dark crevices and silk cloth is not a glass slab', async 
   expect(differ).toBeGreaterThan(200);
   expect(errors).toEqual([]);
 }, 30000);
+
+test('the empty stage is a continuous navy studio without a horizon seam or rim', async () => {
+  const pixels = await capture(
+    {
+      positions: new Float32Array([100, 100, 100]),
+      colors: new Float32Array([0, 0, 0]),
+      radii: new Float32Array([0.01]),
+      count: 1,
+      style: 'volume',
+      roughness: 0.12,
+      metalness: 0,
+      transmission: 0.35,
+      opacity: 0.6,
+    },
+    'studio-backdrop',
+  );
+  const width = 512;
+  const height = 384;
+  const at = (x: number, y: number): [number, number, number] => {
+    const i = (y * width + x) * 4;
+    return [pixels[i]!, pixels[i + 1]!, pixels[i + 2]!];
+  };
+  const rowMean: number[] = [];
+  let maxStep = 0;
+  let darkest = 255;
+  let brightest = 0;
+  for (let y = 0; y < height; y++) {
+    let sum = 0;
+    for (let x = 0; x < width; x += 4) {
+      const [r, g, b] = at(x, y);
+      const lum = (r + g + b) / 3;
+      sum += lum;
+      darkest = Math.min(darkest, lum);
+      brightest = Math.max(brightest, lum);
+    }
+    const mean = sum / (width / 4);
+    if (y > 0) maxStep = Math.max(maxStep, Math.abs(mean - rowMean[y - 1]!));
+    rowMean.push(mean);
+  }
+  const upper = rowMean.slice(0, 80).reduce((a, b) => a + b, 0) / 80;
+  const lower = rowMean.slice(height - 80).reduce((a, b) => a + b, 0) / 80;
+  let teal = 0;
+  let lilac = 0;
+  let navy = 0;
+  let samples = 0;
+  for (let y = 8; y < height; y += 16) {
+    for (let x = 8; x < width; x += 16) {
+      const [r, g, b] = at(x, y);
+      samples++;
+      if (b > r + 4 && b > g) navy++;
+      if (g > r + 1) teal++;
+      if (r + 1 > g && b > r) lilac++;
+    }
+  }
+  let contact = 0;
+  let shoulder = 0;
+  let n = 0;
+  for (let y = height - 48; y < height - 8; y++) {
+    for (let x = 200; x < 312; x += 4) {
+      contact += (at(x, y)[0] + at(x, y)[1] + at(x, y)[2]) / 3;
+      const s = at(x < 256 ? 24 : 480, y);
+      shoulder += (s[0] + s[1] + s[2]) / 3;
+      n++;
+    }
+  }
+  expect(maxStep).toBeLessThan(4);
+  expect(Math.abs(upper - lower)).toBeGreaterThan(3);
+  expect(brightest).toBeLessThan(96);
+  expect(darkest).toBeGreaterThan(4);
+  expect(navy).toBeGreaterThan(samples * 0.7);
+  expect(teal).toBeGreaterThan(20);
+  expect(lilac).toBeGreaterThan(20);
+  expect(contact / n).toBeLessThan(shoulder / n - 1);
+  expect(errors).toEqual([]);
+}, 30000);

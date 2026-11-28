@@ -183,24 +183,32 @@ fn environment(d: vec3f, rough: f32) -> vec3f {
   col+=vec3f(1.0)*rim*2.0;
   return col*u.eye.w;
 }
-fn backgroundAt(ro: vec3f, rd: vec3f, floorY: f32) -> vec3f {
-  var col=mix(vec3f(.004,.007,.014),vec3f(.018,.028,.052),smoothstep(-.5,.8,rd.y));
-  if(abs(rd.y)>.00001){
+fn studioBackdrop(ro: vec3f, rd: vec3f, floorY: f32) -> vec3f {
+  let y=rd.y;
+  var col=mix(vec3f(.005,.009,.020),vec3f(.014,.023,.044),smoothstep(-1.0,.85,y));
+  col=mix(col,vec3f(.003,.006,.015),smoothstep(.2,1.0,rd.x*rd.x+rd.z*rd.z));
+  let teal=pow(max(0.0,dot(rd,normalize(vec3f(-.42,.52,.58)))),2.5);
+  let lilac=pow(max(0.0,dot(rd,normalize(vec3f(.66,.16,-.40)))),2.1);
+  col+=vec3f(.012,.032,.030)*teal;
+  col+=vec3f(.028,.012,.036)*lilac;
+  let fold=sin(atan2(rd.z,rd.x)*1.35+y*2.5);
+  col+=vec3f(.005,.012,.014)*smoothstep(.40,.92,fold*.5+.5)*(.35+.65*smoothstep(-.2,.9,y));
+  let fold2=sin(rd.x*2.2+y*1.6-rd.z*1.55);
+  col+=vec3f(.011,.006,.017)*smoothstep(.58,.96,fold2*.5+.5)*.5;
+  if(rd.y<-.02){
     let t=(floorY-ro.y)/rd.y;
     if(t>0.0){
       let p=ro+rd*t;
-      let radius=length(p.xz);
-      let stage=1.0-smoothstep(2.05,2.075,radius);
-      let floor=vec3f(.012,.018,.030)+vec3f(.008)*exp(-radius*radius*.08);
-      let pedestal=vec3f(.008,.012,.020)+vec3f(.008)*smoothstep(0.0,2.0,radius);
-      col=mix(floor,pedestal,stage);
-      let rim=smoothstep(2.025,2.04,radius)*(1.0-smoothstep(2.045,2.065,radius));
-      col+=vec3f(.045,.065,.095)*rim;
-      let shadow=exp(-dot(p.xz,p.xz)*1.15)*.38;
-      col*=1.0-shadow;
+      let pool=exp(-dot(p.xz,p.xz)*.10);
+      let weight=smoothstep(-.02,-.50,rd.y);
+      col*=1.0-pool*.30*weight;
+      col+=vec3f(.006,.009,.015)*exp(-dot(p.xz,p.xz)*.028)*weight*(1.0-pool);
     }
   }
   return col;
+}
+fn backgroundAt(ro: vec3f, rd: vec3f, floorY: f32) -> vec3f {
+  return studioBackdrop(ro, rd, floorY);
 }
 fn background(ro: vec3f, rd: vec3f) -> vec3f {
   var col=mix(vec3f(.004,.007,.014),vec3f(.018,.028,.052),smoothstep(-.5,.8,rd.y));

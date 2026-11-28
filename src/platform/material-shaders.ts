@@ -21,6 +21,30 @@ fn project(p:vec3f)->vec4f {
   let point=points[v];
   return Vertex(project(point.p.xyz),vec2f(0),point.p.xyz,point.color,point.p.w,normals[v].n.xyz);
 }
+fn studioBackdrop(ro:vec3f, rd:vec3f, floorY:f32)->vec3f {
+  let y=rd.y;
+  var col=mix(vec3f(.005,.009,.020),vec3f(.014,.023,.044),smoothstep(-1.0,.85,y));
+  col=mix(col,vec3f(.003,.006,.015),smoothstep(.2,1.0,rd.x*rd.x+rd.z*rd.z));
+  let teal=pow(max(0.0,dot(rd,normalize(vec3f(-.42,.52,.58)))),2.5);
+  let lilac=pow(max(0.0,dot(rd,normalize(vec3f(.66,.16,-.40)))),2.1);
+  col+=vec3f(.012,.032,.030)*teal;
+  col+=vec3f(.028,.012,.036)*lilac;
+  let fold=sin(atan2(rd.z,rd.x)*1.35+y*2.5);
+  col+=vec3f(.005,.012,.014)*smoothstep(.40,.92,fold*.5+.5)*(.35+.65*smoothstep(-.2,.9,y));
+  let fold2=sin(rd.x*2.2+y*1.6-rd.z*1.55);
+  col+=vec3f(.011,.006,.017)*smoothstep(.58,.96,fold2*.5+.5)*.5;
+  if(rd.y<-.02){
+    let t=(floorY-ro.y)/rd.y;
+    if(t>0.0){
+      let p=ro+rd*t;
+      let pool=exp(-dot(p.xz,p.xz)*.10);
+      let weight=smoothstep(-.02,-.50,rd.y);
+      col*=1.0-pool*.30*weight;
+      col+=vec3f(.006,.009,.015)*exp(-dot(p.xz,p.xz)*.028)*weight*(1.0-pool);
+    }
+  }
+  return col;
+}
 fn tone(c:vec3f)->vec3f {
   let v=max(c,vec3f(0));
   return pow(clamp((v*(2.51*v+.03))/(v*(2.43*v+.59)+.14),vec3f(0),vec3f(1)),vec3f(1.0/2.2));
@@ -128,17 +152,7 @@ struct Background { @builtin(position) position:vec4f,@location(0) uv:vec2f }
 @fragment fn backgroundFragment(v:Background)->@location(0) vec4f {
   let xy=(v.uv*2.0-1.0)*vec2f(u.forward.w,1.0);
   let ray=normalize(u.forward.xyz+(u.right.xyz*xy.x+u.up.xyz*xy.y)*.4142);
-  var c=mix(vec3f(.004,.007,.014),vec3f(.018,.028,.052),smoothstep(-.5,.8,ray.y));
-  if(ray.y<-.001){
-    let t=(-1.25-u.eye.y)/ray.y;
-    if(t>0.0){
-      let p=u.eye.xyz+ray*t;
-      let r=length(p.xz);
-      c=vec3f(.014,.02,.032)*(1.0-.32*exp(-r*r*.45));
-      c*=1.0-exp(-r*r*1.15)*.3;
-      c+=vec3f(.045,.065,.095)*(smoothstep(2.02,2.035,r)-smoothstep(2.04,2.055,r));
-    }
-  }
+  let c=studioBackdrop(u.eye.xyz,ray,-1.25);
   return vec4f(tone(c),1);
 }
 `;

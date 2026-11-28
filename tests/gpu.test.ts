@@ -429,30 +429,36 @@ test('split actually disconnects a connected particle volume and pulling reconne
   expect(components(await engine.readParticles())).toBe(1);
   expect(errors).toEqual([]);
 }, 30000);
-test('density rendering produces distinct materials and valid high-resolution pixels', async () => {
-  mkdirSync('artifacts', { recursive: true });
-  engine.load(createPreset('orbital'));
-  engine.brush.active = false;
-  let chrome: Uint8ClampedArray | undefined;
-  for (const material of MATERIALS) {
-    const pixels = await engine.capture({ ...settings, material }, 1024, 768);
-    expect(pixels.length).toBe(1024 * 768 * 4);
-    expect(pixels.filter((_, i) => i % 4 === 3).every((v) => v === 255)).toBe(
-      true,
-    );
-    const colors = new Set<number>();
-    for (let i = 0; i < pixels.length; i += 4)
-      colors.add((pixels[i]! << 16) | (pixels[i + 1]! << 8) | pixels[i + 2]!);
-    expect(colors.size).toBeGreaterThan(1000);
-    if (material === 'chrome') chrome = pixels;
-    else expect(pixels).not.toEqual(chrome);
-    writeFileSync(`artifacts/${material}.png`, pngBytes(1024, 768, pixels));
-  }
-  const fourK = await engine.capture(settings, 3840, 2160);
-  writeFileSync('artifacts/capture-4k.png', pngBytes(3840, 2160, fourK));
-  expect(fourK.length).toBe(3840 * 2160 * 4);
-  expect(errors).toEqual([]);
-}, 30000);
+test(
+  'density rendering produces distinct materials and valid high-resolution pixels',
+  async () => {
+    mkdirSync('artifacts', { recursive: true });
+    engine.load(createPreset('orbital'));
+    engine.brush.active = false;
+    let chrome: Uint8ClampedArray | undefined;
+    for (const material of MATERIALS) {
+      const pixels = await engine.capture({ ...settings, material }, 1024, 768);
+      expect(pixels.length).toBe(1024 * 768 * 4);
+      expect(pixels.filter((_, i) => i % 4 === 3).every((v) => v === 255)).toBe(
+        true,
+      );
+      const colors = new Set<number>();
+      for (let i = 0; i < pixels.length; i += 4)
+        colors.add((pixels[i]! << 16) | (pixels[i + 1]! << 8) | pixels[i + 2]!);
+      expect(colors.size).toBeGreaterThan(1000);
+      if (material === 'chrome') chrome = pixels;
+      else expect(pixels).not.toEqual(chrome);
+      writeFileSync(`artifacts/${material}.png`, pngBytes(1024, 768, pixels));
+    }
+    const fourK = await engine.capture(settings, 3840, 2160);
+    writeFileSync('artifacts/capture-4k.png', pngBytes(3840, 2160, fourK));
+    expect(fourK.length).toBe(3840 * 2160 * 4);
+    expect(errors).toEqual([]);
+    // Dawn's software Vulkan path (GitHub run 46087200513) rendered every
+    // material at 1024×768 plus a 3840×2160 frame past the 30s limit.
+  },
+  process.platform === 'linux' ? 120_000 : 30_000,
+);
 test.each(PRESETS)(
   '%s conserves particles and remains finite through sustained simulation',
   async (preset) => {
@@ -557,5 +563,59 @@ test('workspace-edge anchors survive GPU readback, archive restore, and reload',
   expect(() =>
     validateSnapshot({ ...snapshot, particles: Array.from(outside) }),
   ).toThrow('outside the workspace');
+  expect(errors).toEqual([]);
+}, 30000);
+
+test('custom volume backdrop differs from the legacy editor and stays continuous', async () => {
+  engine.load(new Float32Array([0, 30, 0, 0, 0, 0, 0, 0]));
+  engine.brush.active = false;
+  const view = { ...settings, material: 'chrome' as const, gravity: false };
+  const legacy = await engine.capture(view, 160, 120);
+  const custom = await engine.capture(
+    {
+      ...view,
+      surface: {
+        color: [0.1, 0.45, 0.32],
+        roughness: 0.12,
+        metalness: 0,
+        transmission: 0.4,
+      },
+    },
+    160,
+    120,
+  );
+  let differ = 0;
+  let maxStep = 0;
+  let prev = 0;
+  const width = 160;
+  for (let y = 0; y < 120; y++) {
+    let sum = 0;
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      const legacyLum = (legacy[i]! + legacy[i + 1]! + legacy[i + 2]!) / 3;
+      const customLum = (custom[i]! + custom[i + 1]! + custom[i + 2]!) / 3;
+      if (Math.abs(legacyLum - customLum) > 6) differ++;
+      sum += customLum;
+    }
+    const mean = sum / width;
+    if (y > 0) maxStep = Math.max(maxStep, Math.abs(mean - prev));
+    prev = mean;
+  }
+  expect(differ).toBeGreaterThan(400);
+  expect(maxStep).toBeLessThan(5);
+  const again = await engine.capture(
+    {
+      ...view,
+      surface: {
+        color: [0.1, 0.45, 0.32],
+        roughness: 0.12,
+        metalness: 0,
+        transmission: 0.4,
+      },
+    },
+    160,
+    120,
+  );
+  expect(Array.from(again)).toEqual(Array.from(custom));
   expect(errors).toEqual([]);
 }, 30000);

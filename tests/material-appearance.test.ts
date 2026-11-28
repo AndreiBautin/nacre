@@ -146,45 +146,116 @@ test('ferrofluid settles into a shallow disc with separated spikes', () => {
   expect(spikes).toBeLessThan(50);
 });
 
-test('the stage floor is the fixed y=-1.25 plane', async () => {
+test('the stage horizon stays seamless and contact sits on y=-1.25', async () => {
+  const width = 512;
+  const height = 384;
   const pixels = await capture(blankFrame('grains'), 'floor-stage');
   const { eye, forward, right, up } = cameraBasis(camera);
-  const aspect = 512 / 384;
-  const medianOn = (flip: boolean, floorY: number): number => {
-    const radii: number[] = [];
-    for (let py = 2; py < 382; py += 1) {
-      for (let px = 2; px < 510; px += 1) {
-        const index = (py * 512 + px) * 4;
-        const blue = pixels[index + 2] ?? 0;
-        if (blue < 70) continue;
-        const u = (px + 0.5) / 512;
-        const v = flip ? 1 - (py + 0.5) / 384 : (py + 0.5) / 384;
-        const xy = [(u * 2 - 1) * aspect, v * 2 - 1] as const;
-        const rdx = forward[0] + (right[0] * xy[0] + up[0] * xy[1]) * 0.4142;
-        const rdy = forward[1] + (right[1] * xy[0] + up[1] * xy[1]) * 0.4142;
-        const rdz = forward[2] + (right[2] * xy[0] + up[2] * xy[1]) * 0.4142;
-        const scale = Math.hypot(rdx, rdy, rdz);
-        const dy = rdy / scale;
-        if (dy > -0.001) continue;
-        const t = (floorY - eye[1]) / dy;
-        if (t <= 0) continue;
-        radii.push(
-          Math.hypot(eye[0] + (rdx / scale) * t, eye[2] + (rdz / scale) * t),
-        );
-      }
+  const aspect = width / height;
+  const hits: { radius: number; legacy: number; lum: number }[] = [];
+  const rowMean: number[] = [];
+  for (let py = 0; py < height; py += 1) {
+    let sum = 0;
+    for (let px = 0; px < width; px += 1) {
+      const index = (py * width + px) * 4;
+      sum += luma(pixels, index);
+      // Image row 0 is the top; shader NDC +y is up.
+      const nx = ((px + 0.5) / width) * 2 - 1;
+      const ny = 1 - ((py + 0.5) / height) * 2;
+      const rdx = forward[0] + (right[0] * nx * aspect + up[0] * ny) * 0.4142;
+      const rdy = forward[1] + (right[1] * nx * aspect + up[1] * ny) * 0.4142;
+      const rdz = forward[2] + (right[2] * nx * aspect + up[2] * ny) * 0.4142;
+      const scale = Math.hypot(rdx, rdy, rdz);
+      const dy = rdy / scale;
+      if (dy > -0.02) continue;
+      const dirx = rdx / scale;
+      const dirz = rdz / scale;
+      const t = (-1.25 - eye[1]) / dy;
+      if (t <= 0) continue;
+      const legacyT = (-1.42 - eye[1]) / dy;
+      hits.push({
+        radius: Math.hypot(eye[0] + dirx * t, eye[2] + dirz * t),
+        legacy: Math.hypot(eye[0] + dirx * legacyT, eye[2] + dirz * legacyT),
+        lum: luma(pixels, index),
+      });
     }
-    if (radii.length < 30) return Number.NaN;
-    radii.sort((a, b) => a - b);
-    return radii[Math.floor(radii.length / 2)] ?? Number.NaN;
+    rowMean.push(sum / width);
+  }
+  expect(hits.length).toBeGreaterThan(8_000);
+  const band = (min: number, max: number) => {
+    let total = 0;
+    let count = 0;
+    let bright = 0;
+    for (const hit of hits) {
+      if (hit.radius < min || hit.radius >= max) continue;
+      total += hit.lum;
+      count += 1;
+      if (hit.lum >= 70) bright += 1;
+    }
+    return { mean: count === 0 ? Number.NaN : total / count, count, bright };
   };
-  const upright = medianOn(false, -1.25);
-  const flipped = medianOn(true, -1.25);
-  const useFlipped = Math.abs(flipped - 2.03) < Math.abs(upright - 2.03);
-  const median = useFlipped ? flipped : upright;
-  expect(median).toBeGreaterThan(1.95);
-  expect(median).toBeLessThan(2.15);
-  const legacyRadius = medianOn(useFlipped, -1.42);
-  expect(Math.abs(legacyRadius - 2.03)).toBeGreaterThan(0.12);
+  const contact = band(0, 0.55);
+  const inside = band(1.15, 1.7);
+  const ring = band(1.9, 2.16);
+  const outside = band(2.35, 2.9);
+  expect(contact.count).toBeGreaterThan(80);
+  expect(inside.count).toBeGreaterThan(80);
+  expect(ring.count).toBeGreaterThan(80);
+  expect(outside.count).toBeGreaterThan(40);
+  expect(contact.mean).toBeLessThan(ring.mean - 1.5);
+  expect(ring.mean).toBeLessThan(Math.max(inside.mean, outside.mean) + 2);
+  expect(ring.mean).toBeLessThan(48);
+  expect(ring.bright).toBe(0);
+  let maxStep = 0;
+  for (let y = 1; y < rowMean.length; y += 1) {
+    maxStep = Math.max(maxStep, Math.abs(rowMean[y]! - rowMean[y - 1]!));
+  }
+  expect(maxStep).toBeLessThan(4);
+  const radialMean = (plane: 'radius' | 'legacy', bin: number) => {
+    let total = 0;
+    let count = 0;
+    for (const hit of hits) {
+      if (hit.radius >= 4.2) continue;
+      const radius = hit[plane];
+      if (radius < bin * 0.35 || radius >= (bin + 1) * 0.35) continue;
+      total += hit.lum;
+      count += 1;
+    }
+    return { mean: count === 0 ? Number.NaN : total / count, count };
+  };
+  const center = radialMean('radius', 0);
+  const shoulder = radialMean('radius', 4);
+  expect(center.count).toBeGreaterThan(40);
+  expect(center.mean).toBeLessThan(shoulder.mean - 2);
+  // The contact pool is the Gaussian on the stage plane. The same pixels
+  // fit y=-1.42 less tightly, so a restored project cannot slide the floor.
+  const poolFit = (plane: 'radius' | 'legacy') => {
+    let n = 0;
+    let sx = 0;
+    let sy = 0;
+    let sxx = 0;
+    let syy = 0;
+    let sxy = 0;
+    for (const hit of hits) {
+      if (hit.radius >= 3.2) continue;
+      const x = Math.exp(-hit[plane] * hit[plane] * 0.1);
+      const y = hit.lum;
+      n += 1;
+      sx += x;
+      sy += y;
+      sxx += x * x;
+      syy += y * y;
+      sxy += x * y;
+    }
+    const cov = sxy - (sx * sy) / n;
+    const vx = sxx - (sx * sx) / n;
+    const vy = syy - (sy * sy) / n;
+    return cov / Math.sqrt(vx * vy);
+  };
+  const onStage = poolFit('radius');
+  const onLegacy = poolFit('legacy');
+  expect(onStage).toBeLessThan(-0.75);
+  expect(onStage).toBeLessThan(onLegacy - 0.08);
   expect(errors).toEqual([]);
 }, 30000);
 
