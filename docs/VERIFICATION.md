@@ -1,5 +1,25 @@
 # Acceptance evidence
 
+## November 28 mixed sculpture and stateless tests
+
+Baseline verify passed 172 tests across 18 files, including native WebGPU.
+The integrated revision then passed 185 tests across 20 files, strict typecheck,
+lint, formatting, secret scan, planted architecture probes and client/Worker
+builds. Built-artifact checks additionally exercise real HTML, hashed JS, HEAD,
+missing-resource/method handling, API health and malformed-action rejection.
+
+Native fullscreen Chrome rendered the mixed slime/clay/ice sculpture and an
+actual Crush request succeeded, changed the visible geometry and enabled Undo.
+The optimized solver reported 59–60 fps with 1,247 particles; the initial
+allocation-heavy pass had reported 10 fps. This is one desktop observation.
+GPU checks separately protect distinct material regions and fired-clay output.
+
+Native Undo and broader sculpt/save/reload acceptance remain unchecked: a desktop
+overlay intercepted parts of the follow-up interaction. Automated undo ownership,
+damage/thermal snapshot retention and storage denial checks passed. No claim of
+mobile acceptance, physical accuracy or public deployment follows from these
+local results. Match a successful deployment receipt to its actual live commit.
+
 ## November 27 portfolio background match
 
 The portfolio stylesheet defines its dark background as `#030907`. NACRE now

@@ -6,6 +6,75 @@
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   overflow: hidden;
 }
+.sculpt-tests {
+  position: absolute;
+  left: 36px;
+  top: 245px;
+  max-width: 360px;
+}
+.test-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.sculpt-tests button {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #a8c0e044;
+  text-align: left;
+  padding: 10px 0;
+  text-transform: capitalize;
+  font-size: 14px;
+}
+.sculpt-tests button:hover {
+  color: #a4e4ed;
+  border-color: currentColor;
+}
+.sculpt-tests button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.test-options {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin-top: 16px;
+  font-size: 14px;
+}
+.test-options select {
+  color: #dbe3ef;
+  background: #07140e;
+  padding: 6px;
+  border: 1px solid #a8c0e044;
+  font: inherit;
+}
+.sculpt-tests p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #98b4a7;
+  max-width: 300px;
+}
+@media (max-width: 700px) {
+  .sculpt-tests {
+    left: 20px;
+    right: 20px;
+    top: auto;
+    bottom: 150px;
+    max-width: none;
+  }
+  .test-actions {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .test-options {
+    margin-top: 5px;
+  }
+  .sculpt-tests p {
+    max-width: none;
+    min-height: 1.5em;
+    margin: 5px 0;
+  }
+}
 .playground * {
   box-sizing: border-box;
 }

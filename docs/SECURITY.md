@@ -1,6 +1,23 @@
 # Security and data handling
 
-This static app has no server API, runtime keys, accounts or central artwork
+## Mixed-sculpture API
+
+The stateless endpoint accepts numeric artwork snapshots, never credentials,
+URLs or executable content. Actual streamed bodies are capped at 900,000 bytes,
+particles at 1,600 and bonds at 24,000. Coordinates, velocities, indices, rest
+lengths, phase values and duplicate bonds are validated before compute. Only
+enumerated actions/presets are accepted. JSON media and same-origin browser
+requests are required; API responses are not cached. The client caps response
+bytes and refuses matter-identity changes. Bodies are not logged or persisted.
+Browser saves use a separate namespace and do not overwrite archive projects.
+
+This is a public stateless demo, not an authenticated competitive simulation.
+There is no distributed application rate limiter. Hosting limits and per-request
+caps bound ordinary use but do not guarantee abuse-free availability.
+
+## Preserved archive
+
+The archive has no runtime keys, accounts or central artwork
 collection. The material playground has no persistence or user-content input.
 The archive keeps browser-local projects. Imported archive files and GPU memory
 allocations are the main trust boundaries. There is no server health endpoint,

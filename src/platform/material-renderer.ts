@@ -216,7 +216,7 @@ export class MaterialRenderer {
               frame.positions[p + 1]!,
               frame.positions[p + 2]!,
               0,
-              0,
+              frame.materialIndices?.[i] ?? 0,
               0,
               0,
               frame.radii[i]!,
@@ -238,6 +238,16 @@ export class MaterialRenderer {
             roughness: frame.roughness,
             metalness: frame.metalness,
             transmission: frame.transmission,
+            ...(frame.materialIndices
+              ? {
+                  mixed: {
+                    iceHeat: frame.temperatures?.[0] ?? 0.4,
+                    firedClay: frame.firedClay?.some((value) => value > 0.5)
+                      ? 1
+                      : 0,
+                  },
+                }
+              : {}),
           },
         },
         0,

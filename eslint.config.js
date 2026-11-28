@@ -79,7 +79,11 @@ export default ts.config(
     },
   },
   {
-    files: ['src/platform/**/*.ts', 'src/application/**/*.ts'],
+    files: [
+      'src/platform/**/*.ts',
+      'src/application/**/*.ts',
+      'src/server/**/*.ts',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -88,6 +92,23 @@ export default ts.config(
             {
               group: ['**/ui/**'],
               message: 'Platform adapters cannot import presentation.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/server/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/ui/**', '**/platform/**', '**/application/**'],
+              message:
+                'The stateless API owns HTTP boundaries and imports only browser-free core rules.',
             },
           ],
         },

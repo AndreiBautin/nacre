@@ -37,6 +37,10 @@ export interface MaterialFrame {
   /** World-space radius per point; never a screen-space pixel size. */
   readonly radii: Float32Array;
   readonly count: number;
+  /** Mixed sculpture: 0 slime, 1 clay, 2 ice; absent for legacy engines. */
+  readonly materialIndices?: Float32Array;
+  readonly temperatures?: Float32Array;
+  readonly firedClay?: Float32Array;
   readonly style: 'surface' | 'grains' | 'volume' | 'bubbles' | 'vapor';
   /** Optional triangle geometry, indexing positions; useful for cloth/ice. */
   readonly indices?: Uint32Array;

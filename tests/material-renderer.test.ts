@@ -10,6 +10,11 @@ import { createSand } from '../src/core/materials/sand';
 import { createSilk } from '../src/core/materials/silk';
 import { materialScenes } from '../src/application/materials';
 import type { MaterialFrame } from '../src/core/materials/types';
+import {
+  createMixedSculpture,
+  PhysicalSculpture,
+  testSculpture,
+} from '../src/core/physical-sculpture';
 
 Object.assign(globalThis, globals);
 const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : []);
@@ -37,6 +42,33 @@ beforeAll(async () => {
   );
 }, 30000);
 afterAll(() => device?.destroy());
+
+test('mixed reconstruction preserves distinct material regions and responds to fired clay', async () => {
+  const state = createMixedSculpture();
+  const model = new PhysicalSculpture(state);
+  const pixels = await capture(model.frame, 'mixed-sculpture');
+  let green = 0,
+    violet = 0,
+    blue = 0;
+  for (let k = 0; k < pixels.length; k += 4) {
+    const r = pixels[k]!,
+      g = pixels[k + 1]!,
+      b = pixels[k + 2]!;
+    if (g > r * 1.25 && g > b * 1.05 && g > 40) green++;
+    if (r > g * 1.06 && b > g * 1.1 && r > 40) violet++;
+    if (b > r * 1.12 && b > g && b > 40) blue++;
+  }
+  expect(green).toBeGreaterThan(100);
+  expect(violet).toBeGreaterThan(100);
+  expect(blue).toBeGreaterThan(100);
+  testSculpture(state, 'heat', 'extreme');
+  model.sync();
+  const fired = await capture(model.frame, 'mixed-fired');
+  expect(fired.some((value, k) => Math.abs(value - pixels[k]!) > 25)).toBe(
+    true,
+  );
+  expect(errors).toEqual([]);
+});
 
 async function capture(
   frame: MaterialFrame,

@@ -11,7 +11,11 @@
   visual material switch or stop motion globally for partial freeze.
 - Never replace split/merge fluid with a fixed-topology wobbling mesh.
 - Validate imported snapshots as unknown and cap memory allocations.
-- Keep the public site static: no secrets, accounts, telemetry, or paid APIs.
+- Latest approved direction adds a real stateless physics backend: no secrets,
+  accounts, telemetry or paid APIs. Browser saves are the only durable state.
+  `core/physical-sculpture.ts` is the mixed sculpture; `server/worker.ts` owns
+  bounded destructive-test requests. Preserve all legacy engines/archive data.
+  The build keeps Vite assets and emits the same-site Worker at dist/server.
 - Use structured logging and injected clock/random/IDs.
 - Preserve Site identity in .openai/hosting.json.
 - Maintain start-app.bat with CRLF and port 4386 everywhere.
@@ -20,7 +24,10 @@
   Do not replace it with a bare verify: Vite rebuilds dist and erases the
   commit/hash record required by the archive's live provenance check.
 
-- New workspaces start with the fold preset and slime material. Never change a restored project to match a new visual default. The legacy ribbon preset keeps its original geometry; the new folded ribbon uses the fold key.
+- New main playgrounds start with a mixed-material folded sculpture under normal
+  gravity. Never replace a restored sculpture with the demo. Bottom material tabs
+  select the sculpting brush, not a destructive scene reset. The archive retains
+  its fold/slime default and unchanged legacy formats.
 
 - Slime uses elastic particle physics while playing, including on startup. Pause holds its actual particles still. Other animated finishes use shading. Never auto-orbit the camera; frozen anchors stay exact. Keep legacy material indices stable.
 

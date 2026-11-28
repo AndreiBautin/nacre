@@ -1,5 +1,15 @@
 # Current direction: NACRE
 
+November 28 mixed-sculpture revision supersedes isolated main scenes: keep
+slime, clay and ice together in the current sculpting view, with standard gravity
+and no pins. Bottom tabs select material brushes. Controls apply drop, launch,
+crush, slice, heat and freeze with gentle/hard/extreme presets. Keep results and
+offer Undo; material rules control fracture, plastic dents and soft rejoining.
+Start with a mixed folded sculpture only when no saved state exists. Autosave
+actual positions, motion, damage and thermal state in this browser, no login.
+Destructive tests run on the real same-origin backend. Preserve the archive,
+old engine sources, fixed background and manual camera.
+
 November 27 background correction: match the portfolio's flat dark background,
 display sRGB `#030907`, during boot, entry and the rendered playground. Remove
 the pearlescent gradients and decorative floor pool. Keep material lighting,

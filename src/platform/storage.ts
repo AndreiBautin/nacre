@@ -94,3 +94,32 @@ export async function deleteProject(
 ): Promise<void> {
   await store.save({ ...project, deletedAt: now, updatedAt: now });
 }
+import {
+  parseSculpture,
+  type SculptSnapshot,
+} from '../core/physical-sculpture';
+
+const PHYSICAL_SAVE_KEY = 'nacre-physical-sculpture-v1';
+/** Separate namespace: never migrates or overwrites archive projects. */
+export function readPhysicalSculpture(): SculptSnapshot | undefined {
+  try {
+    const raw = localStorage.getItem(PHYSICAL_SAVE_KEY);
+    return raw && raw.length < 900_000
+      ? parseSculpture(JSON.parse(raw) as unknown)
+      : undefined;
+  } catch {
+    return;
+  }
+}
+export function savePhysicalSculpture(snapshot: SculptSnapshot): boolean {
+  try {
+    const valid = parseSculpture(snapshot);
+    if (!valid) return false;
+    const serialized = JSON.stringify(valid);
+    if (serialized.length >= 900_000) return false;
+    localStorage.setItem(PHYSICAL_SAVE_KEY, serialized);
+    return true;
+  } catch {
+    return false;
+  }
+}

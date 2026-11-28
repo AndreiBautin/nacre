@@ -36,6 +36,7 @@ export type RenderSettings = {
     roughness: number;
     metalness: number;
     transmission: number;
+    mixed?: { iceHeat: number; firedClay: number };
   };
 };
 export interface RenderTarget {
@@ -107,7 +108,7 @@ export class FluidGPU {
     );
     this.links = buffer(4096 * 4, GPUBufferUsage.STORAGE);
     this.field = buffer(
-      FIELD_SIZE ** 3 * 8,
+      FIELD_SIZE ** 3 * 16,
       GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     );
     this.texture = device.createTexture({
@@ -317,8 +318,11 @@ export class FluidGPU {
       [
         this.brush.active ? 1 : 0,
         this.wholeFreeze,
-        settings.material === 'slime' && settings.slimeIdle !== false ? 1 : 0,
-        0,
+        settings.surface?.mixed?.iceHeat ??
+          (settings.material === 'slime' && settings.slimeIdle !== false
+            ? 1
+            : 0),
+        settings.surface?.mixed?.firedClay ?? 0,
       ],
       12,
     );
@@ -354,7 +358,7 @@ export class FluidGPU {
         settings.surface?.metalness ?? 0,
         settings.surface?.transmission ?? 0,
         settings.surface ? 1 : 0,
-        0,
+        settings.surface?.mixed ? 1 : 0,
       ],
       40,
     );

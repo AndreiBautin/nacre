@@ -1,4 +1,17 @@
 import './playground.css';
+import { SculptHistory } from '../core/sculpt-history';
+import {
+  createMixedSculpture,
+  PhysicalSculpture,
+  type ForcePreset,
+  type SculptAction,
+  type SculptSnapshot,
+} from '../core/physical-sculpture';
+import { requestSculptTest } from '../platform/sculpt-service';
+import {
+  readPhysicalSculpture,
+  savePhysicalSculpture,
+} from '../platform/storage';
 import { portfolioHref } from './portfolio';
 import {
   playgroundSceneAt,
@@ -29,6 +42,7 @@ root.innerHTML = `<main class="playground" aria-label="NACRE material playground
   <header class="playground-header"><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio" title="Back to portfolio"></a><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
+  <section class="sculpt-tests" aria-label="Test your sculpture"><div class="test-actions">${(['drop', 'launch', 'crush', 'slice', 'heat', 'freeze'] as const).map((action) => `<button data-test="${action}">${action}</button>`).join('')}</div><div class="test-options"><label>Force <select id="test-force"><option value="gentle">Gentle</option><option value="hard" selected>Hard</option><option value="extreme">Extreme</option></select></label><button id="sculpt-undo" disabled>Undo</button><button id="brush-all" aria-pressed="true">Sculpt all</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
   <nav class="material-dock" aria-label="Materials">${playgroundScenes.map((scene, index) => `<button type="button" data-material="${scene.id}" title="${scene.name} (${index + 1})" aria-pressed="false"><span>${scene.name}</span><small>${scene.hint}</small></button>`).join('')}</nav>
   <div class="playground-status" id="material-status" role="status">CONNECTING TO GPU</div>
   <a class="playground-help" href="./?studio=legacy">SCULPTURE ARCHIVE ↗</a>
@@ -59,15 +73,112 @@ const pause = element<HTMLButtonElement>('material-pause');
 const { config, warnings } = parseConfig(environment);
 const log = createLogger(config.logLevel);
 for (const warning of warnings) log('warn', warning);
-const budget = Math.min(2048, config.maxParticles);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reduced.matches;
 let healthy = true;
 let particleMode = false;
 let needsDraw = true;
 let geometryDirty = true;
-let scene = playgroundScenes[0];
-let engine = scene.create({ seed: 26, budget });
+let engine = new PhysicalSculpture(
+  readPhysicalSculpture() ?? createMixedSculpture(),
+);
+const undo = new SculptHistory();
+let pending: AbortController | undefined;
+let lastSaved = 0;
+const testStatus = element('test-status');
+const undoButton = element<HTMLButtonElement>('sculpt-undo');
+const testButtons = [
+  ...root.querySelectorAll<HTMLButtonElement>('[data-test]'),
+];
+function cancelTest(): void {
+  const controller = pending;
+  pending = undefined;
+  controller?.abort();
+  testButtons.forEach((button) => {
+    button.disabled = !healthy;
+  });
+  undoButton.disabled = !healthy || undo.length === 0;
+  if (controller)
+    testStatus.textContent = 'Test paused. Sculpture kept unchanged.';
+}
+function persist(): void {
+  if (!savePhysicalSculpture(engine.state))
+    testStatus.textContent =
+      'Browser save unavailable. Keep this page open to retain your sculpture.';
+}
+function checkpoint(): void {
+  if (undo.remember(engine.state)) {
+    undoButton.disabled = false;
+  }
+}
+function replaceSculpture(snapshot: SculptSnapshot): void {
+  const filter = engine.brushMaterial;
+  engine = new PhysicalSculpture(snapshot);
+  engine.brushMaterial = filter;
+  needsDraw = true;
+  geometryDirty = true;
+  releaseCapture(pointers.discard());
+  persist();
+}
+undoButton.addEventListener('click', () => {
+  if (pending || !stageFailure.acceptSolverCommand()) return;
+  const previous = undo.restore();
+  if (previous) {
+    replaceSculpture(previous);
+    testStatus.textContent = 'Restored previous sculpture.';
+  }
+  undoButton.disabled = undo.length === 0;
+});
+for (const button of testButtons)
+  button.addEventListener(
+    'click',
+    () => void runTest(button.dataset['test'] as SculptAction),
+  );
+async function runTest(action: SculptAction): Promise<void> {
+  if (pending || !stageFailure.acceptSolverCommand()) return;
+  engine.release();
+  releaseCapture(pointers.discard());
+  const controller = new AbortController();
+  pending = controller;
+  testButtons.forEach((button) => {
+    button.disabled = true;
+  });
+  undoButton.disabled = true;
+  testStatus.textContent = 'Testing…';
+  const timer = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const preset = element<HTMLSelectElement>('test-force')
+      .value as ForcePreset;
+    const result = await requestSculptTest(
+      engine.state,
+      action,
+      preset,
+      controller.signal,
+    );
+    if (pending !== controller || controller.signal.aborted) return;
+    checkpoint();
+    replaceSculpture(result);
+    testStatus.textContent =
+      action === 'heat'
+        ? 'Heated. Keep sculpting the result, or Undo.'
+        : action === 'freeze'
+          ? 'Chilled. Keep sculpting the result, or Undo.'
+          : 'Keep sculpting the result, or Undo.';
+  } catch {
+    if (pending === controller)
+      testStatus.textContent =
+        'Test unavailable. Sculpture kept unchanged; try again.';
+  } finally {
+    window.clearTimeout(timer);
+    if (pending === controller) {
+      pending = undefined;
+      testButtons.forEach((button) => {
+        button.disabled = !healthy;
+      });
+      undoButton.disabled = !healthy || undo.length === 0;
+    }
+  }
+}
 const camera: Camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
 const pointers = createMaterialPointer();
 const simulationControls: HTMLButtonElement[] = [
@@ -75,6 +186,9 @@ const simulationControls: HTMLButtonElement[] = [
   pause,
   element('material-particles'),
   ...root.querySelectorAll<HTMLButtonElement>('[data-material]'),
+  ...testButtons,
+  undoButton,
+  element<HTMLButtonElement>('brush-all'),
 ];
 const stageFailure = createPlaygroundFailure({
   status,
@@ -102,6 +216,7 @@ let samples = 0;
 let elapsed = 0;
 function failure(message: string): void {
   healthy = false;
+  cancelTest();
   entry.failed();
   if (stageFailure.enter(message)) log('error', 'gpu_failure');
 }
@@ -117,21 +232,16 @@ function pauseLabel(): void {
 function select(id: string): void {
   if (!stageFailure.acceptSolverCommand()) return;
   const next = resolvePlaygroundScene(id);
-  scene = next;
   needsDraw = true;
   geometryDirty = true;
-  engine = scene.create({ seed: 26, budget });
-  Object.assign(camera, {
-    yaw: 0.35,
-    pitch: 0.23,
-    distance: scene.id === 'smoke' ? 7.1 : 6.4,
-    targetY: scene.id === 'smoke' ? 0.3 : scene.id === 'silk' ? 0.35 : -0.5,
-  });
+  engine.release();
+  engine.brushMaterial = ['slime', 'clay', 'ice'].indexOf(next.id);
+  element('brush-all').setAttribute('aria-pressed', 'false');
   releaseCapture(pointers.discard());
   pointers.hover = next.hover;
   plane = [0, 0, 0];
-  label.textContent = scene.name;
-  hint.textContent = scene.hint;
+  label.textContent = 'MIXED MATERIALS';
+  hint.textContent = `${next.name} brush · Drag to sculpt`;
   for (const button of root!.querySelectorAll<HTMLButtonElement>(
     '[data-material]',
   )) {
@@ -145,6 +255,16 @@ function select(id: string): void {
   url.searchParams.set('scene', next.id);
   history.replaceState(null, '', url);
 }
+element('brush-all').addEventListener('click', () => {
+  if (!stageFailure.acceptSolverCommand()) return;
+  engine.release();
+  engine.brushMaterial = undefined;
+  element('brush-all').setAttribute('aria-pressed', 'true');
+  hint.textContent = 'Drag to sculpt · Right-drag to orbit';
+  root!
+    .querySelectorAll('[data-material]')
+    .forEach((button) => button.setAttribute('aria-pressed', 'false'));
+});
 for (const button of root.querySelectorAll<HTMLButtonElement>(
   '[data-material]',
 ))
@@ -195,9 +315,10 @@ function releaseCapture(pointerId: number | undefined): void {
     canvas.releasePointerCapture(pointerId);
 }
 canvas.addEventListener('pointerdown', (event) => {
-  if (!stageFailure.acceptSolverCommand()) return;
+  if (pending || !stageFailure.acceptSolverCommand()) return;
   if (!pointers.acceptsDown(event.pointerId, event.button)) return;
   if (event.button === 0) {
+    checkpoint();
     const rect = canvas.getBoundingClientRect();
     const ray = pointerRay(
       camera,
@@ -261,6 +382,8 @@ canvas.addEventListener('pointermove', (event) => {
 });
 function release(event: PointerEvent): void {
   releaseCapture(pointers.end(event.pointerId));
+  engine.release();
+  persist();
 }
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
@@ -281,8 +404,9 @@ canvas.addEventListener(
   { passive: false },
 );
 function resetMaterial(): void {
-  if (!stageFailure.acceptSolverCommand()) return;
-  engine.reset();
+  if (pending || !stageFailure.acceptSolverCommand()) return;
+  checkpoint();
+  replaceSculpture(createMixedSculpture());
   needsDraw = true;
   geometryDirty = true;
   releaseCapture(pointers.discard());
@@ -309,8 +433,12 @@ window.addEventListener('blur', () => {
   releaseCapture(pointers.end());
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) releaseCapture(pointers.hide());
-  else pointers.show();
+  if (document.hidden) {
+    cancelTest();
+    releaseCapture(pointers.hide());
+    engine.release();
+    persist();
+  } else pointers.show();
 });
 reduced.addEventListener('change', () => {
   if (!stageFailure.acceptSolverCommand()) return;
@@ -320,6 +448,16 @@ reduced.addEventListener('change', () => {
   }
 });
 select(new URL(location.href).searchParams.get('scene') ?? 'slime');
+engine.brushMaterial = undefined;
+element('brush-all').setAttribute('aria-pressed', 'true');
+root
+  .querySelectorAll('[data-material]')
+  .forEach((button) => button.setAttribute('aria-pressed', 'false'));
+hint.textContent = 'Drag to sculpt · Right-drag to orbit';
+window.addEventListener('pagehide', () => {
+  persist();
+  cancelTest();
+});
 pauseLabel();
 void MaterialRenderer.create(canvas, failure)
   .then((renderer) => {
@@ -347,7 +485,7 @@ void MaterialRenderer.create(canvas, failure)
           needsDraw = true;
         }
         try {
-          const gesture = pointers.frame(paused);
+          const gesture = pointers.frame(paused || !!pending);
           if (gesture.run) {
             if (gesture.steps.length) {
               for (const input of gesture.steps)
@@ -359,13 +497,17 @@ void MaterialRenderer.create(canvas, failure)
               engine.frame,
               camera,
               particleMode,
-              !paused || geometryDirty,
+              engine.changed || geometryDirty,
             );
             needsDraw = false;
             geometryDirty = false;
             entry.presented();
           }
           samples++;
+          if (now - lastSaved > 3000 && !pending) {
+            persist();
+            lastSaved = now;
+          }
           elapsed += actualDt;
           if (elapsed > 0.75) {
             stageFailure.writeStatus(

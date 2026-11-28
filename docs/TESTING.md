@@ -1,5 +1,19 @@
 # Testing
 
+The mixed revision adds `physical-sculpture.test.ts` for bounded deterministic
+matter, valid topology, real gravity/grabs, damage persistence, thermal phase
+changes, refrozen bonds, firing irreversibility and HTTP rejection.
+`sculpt-persistence.test.ts` protects copied bounded undo, browser-save isolation,
+storage denial, actual server transport, response bounds and matter identity.
+The native material-renderer test draws the mixed field and checks distinct
+green/lilac/ice regions and a changed fired-clay response, alongside GPU errors.
+Two planted imports prove the new server-to-core dependency boundary.
+
+These protect behavior, not scientific accuracy. The bonded model approximates
+elasticity, plastic yield, fracture and welding; coarse particles and a finite
+density grid limit thin cuts and small details. GPU pixels do not establish
+beauty or browser interaction. Native acceptance is recorded separately.
+
 `npm run verify` runs typecheck, lint, format:check, test and build. The same
 gate runs before a push and inside the deployment archive preparation. CI uses
 `npm ci`, audits dependencies, scans source history, and runs the gate with

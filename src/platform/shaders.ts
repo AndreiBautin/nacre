@@ -139,9 +139,13 @@ export const densityShader =
     let q = (vec3f(c) + .5) / ${FIELD_SIZE}.0 * 6.0 - 3.0;
     let d2 = dot(p-q, p-q);
     let value = u32(exp(-d2/(radius*radius)) * 2048.0);
-    let voxel=u32(c.x + c.y * ${FIELD_SIZE} + c.z * ${FIELD_SIZE * FIELD_SIZE})*2u;
+    let voxel=u32(c.x + c.y * ${FIELD_SIZE} + c.z * ${FIELD_SIZE * FIELD_SIZE})*4u;
     atomicAdd(&field[voxel], value);
     if(particles[id.x].p.w>.5){atomicAdd(&field[voxel+1u],value);}
+    if(u.optics.w>.5){
+      if(particles[id.x].v.x>.5 && particles[id.x].v.x<1.5){atomicAdd(&field[voxel+2u],value);}
+      if(particles[id.x].v.x>1.5){atomicAdd(&field[voxel+3u],value);}
+    }
   } } }
 }
 `;
@@ -149,10 +153,11 @@ export const volumeShader = /* wgsl */ `
 @group(0) @binding(0) var<storage, read> field: array<u32>;
 @group(0) @binding(1) var volume: texture_storage_3d<rgba16float, write>;
 @compute @workgroup_size(4,4,4) fn main(@builtin(global_invocation_id) id: vec3u) {
-  let voxel=(id.x + id.y * ${FIELD_SIZE}u + id.z * ${FIELD_SIZE * FIELD_SIZE}u)*2u;
+  let voxel=(id.x + id.y * ${FIELD_SIZE}u + id.z * ${FIELD_SIZE * FIELD_SIZE}u)*4u;
   let density=f32(field[voxel])/2048.0;
   let frozen=f32(field[voxel+1u])/max(1.0,f32(field[voxel]));
-  textureStore(volume, id, vec4f(density,frozen,0,1));
+  let total=max(1.0,f32(field[voxel]));
+  textureStore(volume, id, vec4f(density,frozen,f32(field[voxel+2u])/total,f32(field[voxel+3u])/total));
 }
 `;
 /**
@@ -312,17 +317,29 @@ fn shade(uv:vec2f)->vec3f {
       col=mix(behind*.8+body,environment(reflected,.30),fresnel)+environment(reflected,.3)*.025;
     }
     if(u.optics.z>.5){
-      let base=u.surface.xyz;
-      let reflectedLight=environment(reflected,u.surface.w);
+      var base=u.surface.xyz;
+      var roughness=u.surface.w;
+      var transmission=u.optics.y;
+      if(u.optics.w>.5){
+        let mixWeights=textureSampleLevel(volume,samp,(p+3.0)/6.0,0).zw;
+        let clay=clamp(mixWeights.x,0.0,1.0);
+        let ice=clamp(mixWeights.y,0.0,1.0-clay);
+        let slime=1.0-clay-ice;
+        let fired=clamp(u.action.w,0.0,1.0);
+        base=vec3f(.055,.4,.24)*slime+mix(vec3f(.34,.25,.43),vec3f(.5,.19,.09),fired)*clay+vec3f(.55,.82,.94)*ice;
+        roughness=.12*slime+mix(.65,.48,fired)*clay+.055*ice;
+        transmission=.88*slime+mix(.92,.98,smoothstep(.6,.7,u.action.z))*ice;
+      }
+      let reflectedLight=environment(reflected,roughness);
       let fresnel=.035+.965*pow(1.0-nv,5.0);
       let diffuse=.18+.82*max(0.0,dot(n,normalize(vec3f(-1,2,1))));
-      let gloss=pow(1.0-clamp(u.surface.w,0.0,1.0),4.0);
+      let gloss=pow(1.0-clamp(roughness,0.0,1.0),4.0);
       let dielectric=base*diffuse+reflectedLight*(.04+fresnel*.5)*gloss;
       let metallic=reflectedLight*mix(base,vec3f(1),pow(1.0-nv,5.0));
       col=mix(dielectric,metallic,u.optics.x);
       // Crystalline ice: high transmission, low roughness, dielectric. Slime stays
       // on the branch below (roughness 0.12). March stays capped at 44 steps.
-      let crystal=u.optics.y>0.5 && u.optics.x<0.2 && u.surface.w<0.09;
+      let crystal=transmission>0.5 && u.optics.x<0.2 && roughness<0.09;
       if(crystal){
         let eta=1.0/1.31;
         var insideDir=refract(rd,n,eta);
@@ -340,17 +357,17 @@ fn shade(uv:vec2f)->vec3f {
         var behind=backgroundAt(exitPoint+outDir*.04,outDir,-1.25);
         if(!left){behind=vec3f(.03,.07,.11);}
         let scatter=vec3f(.42,.62,.78)*(1.0-exp(-thickness*1.35))*.42;
-        let sharp=pow(max(0.0,dot(n,normalize(normalize(vec3f(-.55,.92,.32))-rd))),mix(160.0,48.0,u.surface.w));
+        let sharp=pow(max(0.0,dot(n,normalize(normalize(vec3f(-.55,.92,.32))-rd))),mix(160.0,48.0,roughness));
         let rim=pow(1.0-nv,4.0);
         col=mix(behind*absorb+scatter,reflectedLight,fresnel*.85+.04);
         col+=vec3f(.75,.88,1.0)*sharp*.55+vec3f(.55,.75,.95)*rim*.22;
-      } else if(u.optics.y>.01){
+      } else if(transmission>.01){
         let inside=refract(rd,n,1.0/1.36);
         var thickness=.035;
         for(var k=0;k<44;k++){if(density(p+inside*thickness)<iso){break;}thickness+=.035;}
         let absorb=exp(-(vec3f(1)-base)*thickness*2.0);
         let transmitted=backgroundAt(p+inside*thickness,inside,-1.25)*absorb+base*(1.0-exp(-thickness*2.2))*diffuse*.65;
-        col=mix(col,mix(transmitted,reflectedLight,fresnel),u.optics.y);
+        col=mix(col,mix(transmitted,reflectedLight,fresnel),transmission);
       }
     }
     col *= .85 + .15*smoothstep(-1.3,.1,p.y);

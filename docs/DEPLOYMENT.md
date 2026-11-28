@@ -1,16 +1,19 @@
 # Deployment
 
-Status: publicly deployed. Live-origin acceptance checks are being completed.
+The existing Site is public. A new source revision is considered deployed only
+after its matching version succeeds and anonymous live acceptance passes.
 Retain the opaque project ID in .openai/hosting.json. The live URL is
 https://liquid-sculpture-studio.andreibautin94.chatgpt.site. The neutral slug
 keeps the public URL independent of the provisional replacement name.
 The initial verified release is commit 3e26a80d5acdcfbd613903f40c1ebe2195b64624.
 
-Sites is already connected and accepts the static dist build. No new hosting
-account, backend, database service, paid API, or app runtime secret is needed.
-Other static hosts could serve dist but add deployment/account setup without
-helping the requested experience. Service-wide quotas belong to the connected
-Sites account; no unlimited-hosting promise is made.
+Sites is already connected. The new build migrates this same Site to a Worker
+ES module at `dist/server/index.js`, default-exporting fetch. The manifest keeps
+its project ID and omits static. `scripts/build-worker.mjs` builds the pure API
+and packages existing Vite assets into a bounded asset module, preserving the
+frontend and archive. The same origin serves HTML/assets and `/api/sculpt`.
+No new account, database, paid API or runtime secret is needed. Service-wide
+quotas belong to the connected account; no unlimited-hosting claim is made.
 
 ## Release flow
 
@@ -22,6 +25,9 @@ Sites account; no unlimited-hosting promise is made.
    `["node", "scripts/deployment-gate.mjs"]`. The pre-push hook runs the same
    deployment gate, including verify, and recreates the hash record after Vite
    replaces dist. Inspect the final archive for the record before saving.
+   The Worker serves the same record from `server/provenance.js`. The record
+   excludes its own two representations to avoid a circular self-hash, while
+   covering every executable module and frontend asset.
 3. Save the returned exact pushed commit and matching archive with Sites.
    Public access is authorized by questionnaire choice 3; the registered Site
    now uses public access. Publish only the corresponding saved version.
@@ -37,6 +43,11 @@ The build has no client routes or subdirectory base path. Vite writes a
 molt-build metadata tag with the source commit. CI produces a verified-site
 artifact; that alone is not publication. Source credentials belong only in
 helper stdin/session memory, never files or command arguments.
+
+Local Vite middleware runs the same fetch handler at port 4386; no second
+service or API port is required. `/api/health` identifies the actual service.
+The Worker has no database, timers, accounts or persistent sessions. Each test
+carries a bounded sculpture snapshot and returns its physical edit.
 
 ## Configuration and recovery
 

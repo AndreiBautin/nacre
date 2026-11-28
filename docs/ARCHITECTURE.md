@@ -24,15 +24,29 @@ it does not delay a successful frame. The reveal only runs once.
 
 ## Material playground integration
 
-The curated Slime, Clay and Ice playground is the default. `?studio=legacy`
-opens the preserved sculpture editor. `?playground=1` links remain compatible;
-removed or unknown scene IDs resolve to Slime and the URL is canonicalized.
-`src/main.ts` selects `src/ui/playground.ts`, whose fullscreen stage selects an
-engine from `src/application/materials.ts`. A pointer down establishes a picking
-plane from actual particles. Start/end edges are queued across animation frames,
-so a fast click cannot lose a fracture or grab event. Drag deltas and bounded
-frame time enter a `MaterialEngine.step` call; the engine exposes stable packed
-buffers through `src/core/materials/types.ts`.
+The default is now a mixed-material sculpture. `?studio=legacy` opens the
+preserved archive. `src/ui/playground.ts` restores a validated browser snapshot
+or seeds the folded demo once through `core/physical-sculpture.ts`. Material
+tabs filter the sculpting brush; they never reset or replace the object. Gravity
+is always active while playing and no particles are pinned in this mode.
+
+One Crush request: the UI releases its pointer and pauses physics, then
+`platform/sculpt-service.ts` sends the snapshot, action and force preset to
+`server/worker.ts` at `/api/sculpt`. The handler caps actual streamed bytes,
+validates counts/topology/coordinates and calls `core/physical-sculpture.ts`.
+Plastic clay changes bond rest lengths; brittle bonds break. Only a validated
+response with the same matter count/material identities replaces the live
+object. `core/sculpt-history.ts` owns up to six copied pre-edit states.
+Timeout, hide, GPU failure and pagehide discard unfinished responses. A failed
+test preserves the artwork and remains retryable, without a fake local result.
+
+The browser runs gravity, retained-cell contact lookup and bond constraints
+with bounded elapsed time. Soft surfaces can rejoin on contact; broken brittle
+surfaces do not heal automatically. Heating melts ice bonds and permanently
+fires clay; freezing builds nearby ice bonds at current positions, never across
+empty space. `platform/storage.ts` autosaves complete state in the separate
+`nacre-physical-sculpture-v1` namespace. Archive IndexedDB and backup formats
+are untouched. Browser saves are not server records.
 
 `src/platform/material-renderer.ts` uploads those buffers. Connected volumes use
 the density reconstruction in `gpu.ts` and the custom surface branch of
@@ -41,6 +55,13 @@ custom surface is supplied. Individual grains/bubbles/vapor use sphere or soft
 billboards in `material-shaders.ts`; cloth/fragment geometry uses actual indexed
 triangles. The camera moves only on right-drag or scroll. Hidden tabs stop GPU
 work; reduced-motion starts paused and can be overridden by an explicit Play.
+
+The mixed volume uses four integer accumulators per voxel: total density,
+legacy frozen density, clay density and ice density. `volumeShader` packs their
+normalized weights into the existing RGBA texture. The ray marcher interpolates
+material optics at the hit. Legacy freeze weights keep their channel. This
+doubles the density-buffer allocation to about 66 MB at the existing 160-cubed
+grid, without changing legacy solver anchors or adding mesh topology.
 
 Ten engines remain registered internally: slime, clay, liquid metal, ferrofluid, magnetic
 particles, smoke, foam, silk, sand and ice. Sand uses real grain contacts; ice
@@ -55,9 +76,8 @@ custom-volume transmission background in `src/platform/shaders.ts` match the
 portfolio's flat display color `#030907`. Material lighting remains separate
 from the backdrop. There is no backdrop time input, texture download or separate
 animation loop. The archive's original background function remains separate.
-The experimental route does not touch IndexedDB, migrate saved
-projects, or change existing sculpture snapshots. The archive link opens the
-old editor and its saved projects.
+The mixed route never migrates archive IndexedDB or old sculpture snapshots.
+The archive link opens the old editor and its saved projects.
 A GPU failure is terminal for that page load. `createPlaygroundFailure` releases
 a held gesture once, disables the material dock, reset, pause, and particle
 controls, and ignores later material, reset, pause, and particle shortcuts.

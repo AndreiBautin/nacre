@@ -1,0 +1,501 @@
+import { createPreset } from './presets';
+import type { MaterialFrame, MaterialInteraction } from './materials/types';
+
+export const SCULPT_LIMIT = 1600;
+const BOND_LIMIT = 24000;
+const FLOOR = -1.25;
+export type SculptAction =
+  'drop' | 'launch' | 'crush' | 'slice' | 'heat' | 'freeze';
+export type ForcePreset = 'gentle' | 'hard' | 'extreme';
+export interface SculptSnapshot {
+  version: 1;
+  positions: number[];
+  velocities: number[];
+  /** 0 slime, 1 clay, 2 ice; melted ice retains its identity. */
+  materials: number[];
+  temperatures: number[];
+  fired: number[];
+  /** Repeated a, b, rest length, intact flag. */
+  bonds: number[];
+  radius: number;
+}
+const clamp = (n: number, lo: number, hi: number): number =>
+  Math.min(hi, Math.max(lo, n));
+const numbers = (
+  v: unknown,
+  max: number,
+  lo: number,
+  hi: number,
+): v is number[] =>
+  Array.isArray(v) &&
+  v.length <= max &&
+  v.every(
+    (n) => typeof n === 'number' && Number.isFinite(n) && n >= lo && n <= hi,
+  );
+
+/** Copy at the browser/server trust boundary; never retain untrusted arrays. */
+export function parseSculpture(input: unknown): SculptSnapshot | undefined {
+  if (!input || typeof input !== 'object') return;
+  const s = input as Record<string, unknown>;
+  if (
+    s['version'] !== 1 ||
+    !numbers(s['positions'], SCULPT_LIMIT * 3, -2.8, 2.8) ||
+    !numbers(s['velocities'], SCULPT_LIMIT * 3, -16, 16) ||
+    !numbers(s['materials'], SCULPT_LIMIT, 0, 2) ||
+    !numbers(s['temperatures'], SCULPT_LIMIT, 0, 1) ||
+    !numbers(s['fired'], SCULPT_LIMIT, 0, 1) ||
+    !numbers(s['bonds'], BOND_LIMIT * 4, 0, SCULPT_LIMIT) ||
+    typeof s['radius'] !== 'number' ||
+    !Number.isFinite(s['radius']) ||
+    s['radius'] < 0.025 ||
+    s['radius'] > 0.2
+  )
+    return;
+  const count = s['materials'].length;
+  if (
+    count < 32 ||
+    s['positions'].length !== count * 3 ||
+    s['velocities'].length !== count * 3 ||
+    s['temperatures'].length !== count ||
+    s['fired'].length !== count ||
+    s['bonds'].length % 4 !== 0 ||
+    !s['materials'].every(Number.isInteger) ||
+    !s['fired'].every((n) => n === 0 || n === 1)
+  )
+    return;
+  const pairs = new Set<number>();
+  for (let k = 0; k < s['bonds'].length; k += 4) {
+    const [a, b, length, active] = s['bonds'].slice(k, k + 4) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    const key = a * SCULPT_LIMIT + b;
+    if (
+      !Number.isInteger(a) ||
+      !Number.isInteger(b) ||
+      a >= b ||
+      b >= count ||
+      length <= 0.001 ||
+      length > 1 ||
+      (active !== 0 && active !== 1) ||
+      pairs.has(key)
+    )
+      return;
+    pairs.add(key);
+  }
+  return {
+    version: 1,
+    positions: [...s['positions']],
+    velocities: [...s['velocities']],
+    materials: [...s['materials']],
+    temperatures: [...s['temperatures']],
+    fired: [...s['fired']],
+    bonds: [...s['bonds']],
+    radius: s['radius'],
+  };
+}
+
+export function createMixedSculpture(): SculptSnapshot {
+  const preset = createPreset('fold', 1300);
+  const count = preset.length / 8;
+  const positions: number[] = [];
+  const materials: number[] = [];
+  const radius = preset[7]! > 0 ? preset[7]! : 0.12;
+  for (let i = 0; i < count; i++) {
+    positions.push(preset[i * 8]!, preset[i * 8 + 1]!, preset[i * 8 + 2]!);
+    materials.push(preset[i * 8]! < -0.3 ? 0 : preset[i * 8]! > 0.3 ? 2 : 1);
+  }
+  const bonds: number[] = [];
+  for (let a = 0; a < count; a++)
+    for (let b = a + 1; b < count; b++) {
+      const d = distance(positions, a, b);
+      if (d < radius * 1.9 && bonds.length < BOND_LIMIT * 4)
+        bonds.push(a, b, d, 1);
+    }
+  return {
+    version: 1,
+    positions,
+    velocities: new Array<number>(count * 3).fill(0),
+    materials,
+    temperatures: new Array<number>(count).fill(0.4),
+    fired: new Array<number>(count).fill(0),
+    bonds,
+    radius,
+  };
+}
+function distance(p: readonly number[], a: number, b: number): number {
+  const x = p[a * 3]! - p[b * 3]!,
+    y = p[a * 3 + 1]! - p[b * 3 + 1]!,
+    z = p[a * 3 + 2]! - p[b * 3 + 2]!;
+  return Math.sqrt(x * x + y * y + z * z);
+}
+function brittle(s: SculptSnapshot, i: number): boolean {
+  return (
+    s.fired[i] === 1 ||
+    s.temperatures[i]! < 0.2 ||
+    (s.materials[i] === 2 && s.temperatures[i]! < 0.65)
+  );
+}
+function rigidity(s: SculptSnapshot, i: number): number {
+  if (brittle(s, i)) return 0.92;
+  if (s.materials[i] === 1) return 0.55;
+  if (s.materials[i] === 2) return 0.025;
+  return 0.18 * (1.2 - s.temperatures[i]!);
+}
+
+/** Server command: preserves particle/matter count; no cosmetic-only tests. */
+export function testSculpture(
+  s: SculptSnapshot,
+  action: SculptAction,
+  preset: ForcePreset,
+): void {
+  const strength = preset === 'gentle' ? 0.35 : preset === 'hard' ? 0.65 : 1;
+  const p = s.positions;
+  let cx = 0,
+    cy = 0;
+  for (let i = 0; i < s.materials.length; i++) {
+    cx += p[i * 3]!;
+    cy += p[i * 3 + 1]!;
+  }
+  cx /= s.materials.length;
+  cy /= s.materials.length;
+  for (let i = 0; i < s.materials.length; i++) {
+    const k = i * 3;
+    if (action === 'drop') {
+      p[k + 1] = clamp(p[k + 1]! + strength * 1.8, FLOOR + s.radius, 2.55);
+      s.velocities[k + 1] = 0;
+    }
+    if (action === 'launch') {
+      s.velocities[k] = strength * 5;
+      s.velocities[k + 1] = strength * 5;
+    }
+    if (action === 'crush') {
+      p[k + 1] = clamp(
+        cy + (p[k + 1]! - cy) * (1 - strength * 0.8),
+        FLOOR + s.radius,
+        2.55,
+      );
+      p[k] = clamp(cx + (p[k]! - cx) * (1 + strength * 0.2), -2.55, 2.55);
+      s.velocities[k] = (p[k]! < cx ? -1 : 1) * strength;
+    }
+    if (action === 'slice') {
+      const sign = p[k]! < cx ? -1 : 1;
+      p[k] = clamp(p[k]! + sign * s.radius * 0.8, -2.55, 2.55);
+      s.velocities[k] = sign * strength * 1.5;
+    }
+    if (action === 'heat' || action === 'freeze') {
+      s.temperatures[i] = clamp(
+        s.temperatures[i]! + (action === 'heat' ? 1 : -1) * strength * 0.8,
+        0,
+        1,
+      );
+      if (s.materials[i] === 1 && s.temperatures[i]! >= 0.75) s.fired[i] = 1;
+    }
+  }
+  for (let k = 0; k < s.bonds.length; k += 4) {
+    const a = s.bonds[k]!,
+      b = s.bonds[k + 1]!;
+    const crosses = (p[a * 3]! - cx) * (p[b * 3]! - cx) <= 0;
+    if (
+      (action === 'slice' && crosses) ||
+      (action === 'heat' &&
+        ((s.materials[a] === 2 && s.temperatures[a]! >= 0.65) ||
+          (s.materials[b] === 2 && s.temperatures[b]! >= 0.65)))
+    )
+      s.bonds[k + 3] = 0;
+    if (action === 'crush') {
+      if (brittle(s, a) || brittle(s, b)) {
+        if (Math.abs(distance(p, a, b) / s.bonds[k + 2]! - 1) > 0.12)
+          s.bonds[k + 3] = 0;
+      } else if (s.materials[a] === 1 || s.materials[b] === 1)
+        s.bonds[k + 2] = distance(p, a, b);
+    }
+  }
+  if (action === 'freeze') reformIce(s);
+}
+
+/** Freezing bonds nearby water in its CURRENT shape, never across empty space. */
+function reformIce(s: SculptSnapshot): void {
+  const lookup = new Map<number, number>();
+  for (let k = 0; k < s.bonds.length; k += 4)
+    lookup.set(s.bonds[k]! * SCULPT_LIMIT + s.bonds[k + 1]!, k);
+  const cell = s.radius * 2;
+  const side = Math.ceil(5.6 / cell) + 2;
+  const cells = new Map<number, number[]>();
+  for (let a = 0; a < s.materials.length; a++) {
+    if (s.materials[a] !== 2 || s.temperatures[a]! >= 0.65) continue;
+    const x = Math.floor((s.positions[a * 3]! + 2.8) / cell) + 1;
+    const y = Math.floor((s.positions[a * 3 + 1]! + 2.8) / cell) + 1;
+    const z = Math.floor((s.positions[a * 3 + 2]! + 2.8) / cell) + 1;
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dz = -1; dz <= 1; dz++) {
+          const bucket = cells.get(
+            x + dx + (y + dy) * side + (z + dz) * side * side,
+          );
+          if (!bucket) continue;
+          for (const b of bucket) {
+            const d = distance(s.positions, a, b);
+            if (d <= 0.001 || d > cell) continue;
+            const old = lookup.get(b * SCULPT_LIMIT + a);
+            if (old !== undefined) {
+              s.bonds[old + 2] = d;
+              s.bonds[old + 3] = 1;
+            } else if (s.bonds.length < BOND_LIMIT * 4) {
+              lookup.set(b * SCULPT_LIMIT + a, s.bonds.length);
+              s.bonds.push(b, a, d, 1);
+            }
+          }
+        }
+    const key = x + y * side + z * side * side;
+    const bucket = cells.get(key);
+    if (bucket) bucket.push(a);
+    else cells.set(key, [a]);
+  }
+}
+
+/** Shared bounded particle solver. No fixed topology or body-wide wobble. */
+export class PhysicalSculpture {
+  readonly state: SculptSnapshot;
+  readonly frame: MaterialFrame;
+  private readonly before: Float64Array;
+  private readonly grabbed: Float32Array;
+  private readonly offsets: Float32Array;
+  private grip = false;
+  private readonly cells: Int32Array;
+  private readonly next: Int32Array;
+  private readonly gridSide: number;
+  private readonly cellSize: number;
+  private readonly bondLookup = new Map<number, number>();
+  private weldTick = 0;
+  changed = true;
+  brushMaterial: number | undefined;
+  constructor(state: SculptSnapshot) {
+    this.state = state;
+    const count = state.materials.length;
+    this.before = new Float64Array(count * 3);
+    this.grabbed = new Float32Array(count);
+    this.offsets = new Float32Array(count * 3);
+    this.cellSize = Math.max(0.12, state.radius * 2);
+    this.gridSide = Math.ceil(5.6 / this.cellSize) + 2;
+    this.cells = new Int32Array(this.gridSide ** 3);
+    this.next = new Int32Array(count);
+    for (let k = 0; k < state.bonds.length; k += 4)
+      this.bondLookup.set(
+        state.bonds[k]! * SCULPT_LIMIT + state.bonds[k + 1]!,
+        k,
+      );
+    this.frame = {
+      positions: new Float32Array(state.positions),
+      colors: new Float32Array(count * 3),
+      radii: new Float32Array(count).fill(state.radius),
+      count,
+      style: 'volume',
+      roughness: 0.16,
+      metalness: 0,
+      transmission: 0.6,
+      opacity: 1,
+      materialIndices: new Float32Array(state.materials),
+      temperatures: new Float32Array(state.temperatures),
+      firedClay: new Float32Array(state.fired),
+    };
+    this.sync();
+  }
+  release(): void {
+    this.grip = false;
+    this.grabbed.fill(0);
+  }
+  step(seconds: number, input?: MaterialInteraction): void {
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    const s = this.state,
+      p = s.positions,
+      v = s.velocities;
+    const steps = Math.min(
+      2,
+      Math.max(1, Math.ceil(Math.min(seconds, 1 / 30) * 60)),
+    );
+    const dt = Math.min(seconds, 1 / 30) / steps;
+    if (input?.phase === 'end') this.release();
+    if (input?.phase === 'start') {
+      this.grip = true;
+      for (let i = 0; i < s.materials.length; i++) {
+        const k = i * 3;
+        this.grabbed[i] =
+          this.brushMaterial !== undefined &&
+          s.materials[i] !== this.brushMaterial
+            ? 0
+            : Math.max(
+                0,
+                1 -
+                  Math.hypot(
+                    p[k]! - input.point[0],
+                    p[k + 1]! - input.point[1],
+                    p[k + 2]! - input.point[2],
+                  ) /
+                    input.radius,
+              );
+        for (let axis = 0; axis < 3; axis++)
+          this.offsets[k + axis] = p[k + axis]! - input.point[axis]!;
+      }
+    }
+    for (let tick = 0; tick < steps; tick++) {
+      this.before.set(p);
+      for (let i = 0; i < s.materials.length; i++) {
+        const k = i * 3;
+        v[k + 1] = clamp(v[k + 1]! - 9.81 * dt, -16, 16);
+        for (let axis = 0; axis < 3; axis++)
+          p[k + axis] = p[k + axis]! + v[k + axis]! * dt;
+        if (this.grip && input && input.phase !== 'end')
+          for (let axis = 0; axis < 3; axis++) {
+            const target = input.point[axis]! + this.offsets[k + axis]!;
+            p[k + axis] =
+              p[k + axis]! + (target - p[k + axis]!) * this.grabbed[i]! * 0.55;
+          }
+      }
+      for (let pass = 0; pass < 3; pass++) {
+        for (let k = 0; k < s.bonds.length; k += 4) {
+          if (s.bonds[k + 3] === 0) continue;
+          const a = s.bonds[k]!,
+            b = s.bonds[k + 1]!,
+            rest = s.bonds[k + 2]!;
+          const d = distance(p, a, b);
+          const rigid = Math.min(rigidity(s, a), rigidity(s, b));
+          const strain = Math.abs(d / rest - 1);
+          if (strain > (brittle(s, a) || brittle(s, b) ? 0.28 : 2.5)) {
+            s.bonds[k + 3] = 0;
+            continue;
+          }
+          if (
+            s.materials[a] === 1 &&
+            s.materials[b] === 1 &&
+            !brittle(s, a) &&
+            !brittle(s, b) &&
+            strain > 0.12
+          )
+            s.bonds[k + 2] = clamp(rest + (d - rest) * 0.16, 0.01, 1);
+          if (d < 0.00001) continue;
+          const correction = ((d - rest) / d) * rigid * 0.5;
+          for (let axis = 0; axis < 3; axis++) {
+            const delta = (p[b * 3 + axis]! - p[a * 3 + axis]!) * correction;
+            p[a * 3 + axis] = p[a * 3 + axis]! + delta;
+            p[b * 3 + axis] = p[b * 3 + axis]! - delta;
+          }
+        }
+        if (pass === 0) this.contacts(this.weldTick++ % 12 === 0);
+        for (let i = 0; i < s.materials.length; i++) {
+          const k = i * 3;
+          p[k] = clamp(p[k]!, -2.55, 2.55);
+          p[k + 1] = clamp(p[k + 1]!, FLOOR + s.radius * 0.7, 2.55);
+          p[k + 2] = clamp(p[k + 2]!, -2.55, 2.55);
+        }
+      }
+      for (let i = 0; i < s.materials.length; i++)
+        for (let axis = 0; axis < 3; axis++) {
+          const k = i * 3 + axis;
+          const onFloor = p[i * 3 + 1]! < FLOOR + s.radius * 0.75;
+          v[k] = clamp(
+            ((p[k]! - this.before[k]!) / dt) * (onFloor ? 0.68 : 0.985),
+            -16,
+            16,
+          );
+        }
+    }
+    this.changed = p.some(
+      (value, index) =>
+        Math.abs(value - this.frame.positions[index]!) > 0.00001,
+    );
+    this.sync();
+  }
+  private contacts(join: boolean): void {
+    const s = this.state,
+      p = s.positions,
+      cell = s.radius * 2;
+    this.cells.fill(-1);
+    const side = this.gridSide;
+    for (let a = 0; a < s.materials.length; a++) {
+      const x = clamp(
+          Math.floor((p[a * 3]! + 2.8) / this.cellSize) + 1,
+          1,
+          side - 2,
+        ),
+        y = clamp(
+          Math.floor((p[a * 3 + 1]! + 2.8) / this.cellSize) + 1,
+          1,
+          side - 2,
+        ),
+        z = clamp(
+          Math.floor((p[a * 3 + 2]! + 2.8) / this.cellSize) + 1,
+          1,
+          side - 2,
+        );
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dz = -1; dz <= 1; dz++) {
+            let b =
+              this.cells[x + dx + (y + dy) * side + (z + dz) * side * side]!;
+            let visited = 0;
+            while (b !== -1 && visited++ < 64) {
+              const neighbor = b;
+              b = this.next[b]!;
+              const other = neighbor;
+              const d = distance(p, a, other);
+              if (d < 0.00001 || d > cell) continue;
+              const contact = s.radius * 1.2;
+              if (d < contact)
+                for (let axis = 0; axis < 3; axis++) {
+                  const correction =
+                    ((p[a * 3 + axis]! - p[other * 3 + axis]!) / d) *
+                    (contact - d) *
+                    0.25;
+                  p[a * 3 + axis] = p[a * 3 + axis]! + correction;
+                  p[other * 3 + axis] = p[other * 3 + axis]! - correction;
+                }
+              // Soft surfaces can weld on contact; broken ice/fired clay never heal.
+              if (
+                join &&
+                d < cell * 0.88 &&
+                !brittle(s, a) &&
+                !brittle(s, other) &&
+                s.materials[a] !== 2 &&
+                s.materials[other] !== 2
+              ) {
+                const key = other * SCULPT_LIMIT + a;
+                const old = this.bondLookup.get(key);
+                if (old !== undefined) {
+                  if (s.bonds[old + 3] === 0) {
+                    s.bonds[old + 2] = d;
+                    s.bonds[old + 3] = 1;
+                  }
+                } else if (s.bonds.length < BOND_LIMIT * 4) {
+                  this.bondLookup.set(key, s.bonds.length);
+                  s.bonds.push(other, a, d, 1);
+                }
+              }
+            }
+          }
+      const key = x + y * side + z * side * side;
+      this.next[a] = this.cells[key]!;
+      this.cells[key] = a;
+    }
+  }
+  sync(): void {
+    this.frame.positions.set(this.state.positions);
+    this.frame.temperatures?.set(this.state.temperatures);
+    this.frame.firedClay?.set(this.state.fired);
+    for (let i = 0; i < this.state.materials.length; i++) {
+      const m = this.state.materials[i]!;
+      this.frame.colors.set(
+        m === 0
+          ? [0.06, 0.42, 0.25]
+          : m === 1
+            ? this.state.fired[i]
+              ? [0.5, 0.19, 0.09]
+              : [0.34, 0.25, 0.43]
+            : [0.55, 0.82, 0.94],
+        i * 3,
+      );
+    }
+  }
+}

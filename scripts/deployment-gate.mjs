@@ -24,6 +24,11 @@ const files = {};
 function digest(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const full = path.join(directory, entry.name);
+    if (
+      full.replaceAll('\\', '/') === 'dist/server/provenance.js' ||
+      entry.name === 'molt-verification.json'
+    )
+      continue;
     if (entry.isDirectory()) digest(full);
     else
       files[full.replaceAll('\\', '/')] = createHash('sha256')
@@ -39,5 +44,11 @@ writeFileSync(
     null,
     2,
   ) + '\n',
+);
+// The self-describing receipt cannot hash itself. Every executable module and
+// asset remains covered; the Worker serves this exact record on the live origin.
+writeFileSync(
+  'dist/server/provenance.js',
+  `export default ${readFileSync('dist/molt-verification.json', 'utf8').trim()};\n`,
 );
 process.stdout.write(`Deployment gate passed for ${commit}.\n`);

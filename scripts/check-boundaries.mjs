@@ -44,3 +44,19 @@ for (const file of [
 process.stdout.write(
   `Confirmed ${probes.length} architectural restrictions.\n`,
 );
+for (const code of [
+  "import '../ui/playground';",
+  "import '../platform/storage';",
+]) {
+  const [result] = await eslint.lintText(code, {
+    filePath: 'src/server/probe.ts',
+  });
+  if (
+    !result?.messages.some(
+      (message) => message.ruleId === 'no-restricted-imports',
+    )
+  )
+    throw new Error(
+      'Server dependency boundary did not reject its planted violation.',
+    );
+}
