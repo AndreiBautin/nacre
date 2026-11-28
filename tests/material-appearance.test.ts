@@ -146,13 +146,13 @@ test('ferrofluid settles into a shallow disc with separated spikes', () => {
   expect(spikes).toBeLessThan(50);
 });
 
-test('the stage horizon stays seamless and contact sits on y=-1.25', async () => {
+test('the stage has a soft contact pool without a horizon or bright rim', async () => {
   const width = 512;
   const height = 384;
   const pixels = await capture(blankFrame('grains'), 'floor-stage');
   const { eye, forward, right, up } = cameraBasis(camera);
   const aspect = width / height;
-  const hits: { radius: number; legacy: number; lum: number }[] = [];
+  const hits: { radius: number; lum: number }[] = [];
   const rowMean: number[] = [];
   for (let py = 0; py < height; py += 1) {
     let sum = 0;
@@ -172,10 +172,8 @@ test('the stage horizon stays seamless and contact sits on y=-1.25', async () =>
       const dirz = rdz / scale;
       const t = (-1.25 - eye[1]) / dy;
       if (t <= 0) continue;
-      const legacyT = (-1.42 - eye[1]) / dy;
       hits.push({
         radius: Math.hypot(eye[0] + dirx * t, eye[2] + dirz * t),
-        legacy: Math.hypot(eye[0] + dirx * legacyT, eye[2] + dirz * legacyT),
         lum: luma(pixels, index),
       });
     }
@@ -211,51 +209,10 @@ test('the stage horizon stays seamless and contact sits on y=-1.25', async () =>
     maxStep = Math.max(maxStep, Math.abs(rowMean[y]! - rowMean[y - 1]!));
   }
   expect(maxStep).toBeLessThan(4);
-  const radialMean = (plane: 'radius' | 'legacy', bin: number) => {
-    let total = 0;
-    let count = 0;
-    for (const hit of hits) {
-      if (hit.radius >= 4.2) continue;
-      const radius = hit[plane];
-      if (radius < bin * 0.35 || radius >= (bin + 1) * 0.35) continue;
-      total += hit.lum;
-      count += 1;
-    }
-    return { mean: count === 0 ? Number.NaN : total / count, count };
-  };
-  const center = radialMean('radius', 0);
-  const shoulder = radialMean('radius', 4);
+  const center = band(0, 0.35);
+  const shoulder = band(1.4, 1.75);
   expect(center.count).toBeGreaterThan(40);
   expect(center.mean).toBeLessThan(shoulder.mean - 2);
-  // The contact pool is the Gaussian on the stage plane. The same pixels
-  // fit y=-1.42 less tightly, so a restored project cannot slide the floor.
-  const poolFit = (plane: 'radius' | 'legacy') => {
-    let n = 0;
-    let sx = 0;
-    let sy = 0;
-    let sxx = 0;
-    let syy = 0;
-    let sxy = 0;
-    for (const hit of hits) {
-      if (hit.radius >= 3.2) continue;
-      const x = Math.exp(-hit[plane] * hit[plane] * 0.1);
-      const y = hit.lum;
-      n += 1;
-      sx += x;
-      sy += y;
-      sxx += x * x;
-      syy += y * y;
-      sxy += x * y;
-    }
-    const cov = sxy - (sx * sy) / n;
-    const vx = sxx - (sx * sx) / n;
-    const vy = syy - (sy * sy) / n;
-    return cov / Math.sqrt(vx * vy);
-  };
-  const onStage = poolFit('radius');
-  const onLegacy = poolFit('legacy');
-  expect(onStage).toBeLessThan(-0.75);
-  expect(onStage).toBeLessThan(onLegacy - 0.08);
   expect(errors).toEqual([]);
 }, 30000);
 

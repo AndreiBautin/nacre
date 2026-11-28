@@ -1,5 +1,34 @@
 # Acceptance evidence
 
+## November 27 local entry and portfolio handoff
+
+Native Chrome on the existing fullscreen window verified the revised return
+chevron above the NACRE brand. It navigated in the same tab from port 4386 to
+`http://127.0.0.1:4357/#nacre`; Open NACRE returned to the playground while browser
+fullscreen remained active. The first observation showed the material partway
+through its navy-backed reveal, followed by the fully visible material and
+1,743 particles at the app's reported 60 FPS. That report is a local observation,
+not a cross-device performance guarantee.
+
+Failure, reduced-motion and persisted-restore entry behavior are covered by
+the injected entry-controller tests. Native device loss, OS reduced-motion,
+mobile layout and other browsers were not exercised in this pass. The current
+design correction is local; the hosted Sites app has not been redeployed.
+
+The final pearlescent backdrop was inspected with slime, translucent ice and
+soft smoke in that same native window. The horizontal color split and bright
+stage circle were absent. Pausing smoke and scrolling to zoom redrew the scene
+while the status remained PAUSED; the default slime scene was restored to Play.
+GPU tests separately capture the problematic side-facing camera angle and check
+adjacent rows and columns for discontinuities. Native held-right-button orbit,
+mobile layout and OS preference changes were not performed.
+
+The integrated local `npm run verify` passed 168 tests in 17 files, including
+production WGSL validation and the unchanged per-material and 4K export checks.
+The old floor-ring test now checks the visible soft contact pool, no bright rim
+and no horizon step. A plane-fitting statistic that could pass for the wrong
+floor was removed; the image test does not claim to infer an exact floor height.
+
 This file records observed results, not a completion claim. The user-directed
 Matrix/fullscreen/sculpture revision in DESIGN-REVISION.md supersedes the
 original visual direction. Name and sculpture lineup are still under discussion.

@@ -617,5 +617,50 @@ test('custom volume backdrop differs from the legacy editor and stays continuous
     120,
   );
   expect(Array.from(again)).toEqual(Array.from(custom));
+  const side = await engine.capture(
+    {
+      ...view,
+      camera: { yaw: Math.PI / 2, pitch: 0.23, distance: 6.4 },
+      surface: {
+        color: [0.1, 0.45, 0.32],
+        roughness: 0.12,
+        metalness: 0,
+        transmission: 0.4,
+      },
+    },
+    width,
+    120,
+  );
+  const height = 120;
+  let maxRow = 0;
+  let prevRow = 0;
+  const columnMean: number[] = [];
+  for (let x = 0; x < width; x++) {
+    let sum = 0;
+    for (let y = 0; y < height; y++) {
+      const i = (y * width + x) * 4;
+      sum += (side[i]! + side[i + 1]! + side[i + 2]!) / 3;
+    }
+    columnMean.push(sum / height);
+  }
+  let maxColumn = 0;
+  for (let x = 1; x < width; x++) {
+    maxColumn = Math.max(
+      maxColumn,
+      Math.abs(columnMean[x]! - columnMean[x - 1]!),
+    );
+  }
+  for (let y = 0; y < height; y++) {
+    let sum = 0;
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      sum += (side[i]! + side[i + 1]! + side[i + 2]!) / 3;
+    }
+    const mean = sum / width;
+    if (y > 0) maxRow = Math.max(maxRow, Math.abs(mean - prevRow));
+    prevRow = mean;
+  }
+  expect(maxRow).toBeLessThan(3);
+  expect(maxColumn).toBeLessThan(3);
   expect(errors).toEqual([]);
 }, 30000);

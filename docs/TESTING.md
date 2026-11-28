@@ -6,7 +6,19 @@ gate runs before a push and inside the deployment archive preparation. CI uses
 software Vulkan. Local tests use Dawn's native WebGPU binding; absence of an
 adapter is a failure, not a skipped graphics test.
 
+The density material/export test keeps every 1024-by-768 material capture and
+the 3840-by-2160 export. Its bounded deadline is 120 seconds on Linux software
+Vulkan and 30 seconds elsewhere: the first GitHub source-mirror run exceeded
+the desktop deadline on its software adapter. This changes the time budget,
+not the resolution, assertions or adapter requirement. The revised Linux run
+must be checked separately from a local Windows gate.
+
 ## What the checks protect
+
+- Entry tests cover the first-frame reveal, immediate failure and reduced-motion
+  paths, persisted restoration and the bounded fallback. They check that the
+  document supplies the boot background and the return anchor precedes the brand.
+  The fade's appearance and fullscreen navigation require native browser review.
 
 - Core tests exercise real material positions: deterministic seeds and reset,
   invalid numeric input, bounded allocations/stepping, persistent fast grabs,
@@ -76,10 +88,10 @@ Current evidence belongs in [VERIFICATION.md](VERIFICATION.md).
 
 ## Deliberately not tested
 
-CSS and the playground's inline pointer handlers are not mirrored in unit tests.
-Their useful acceptance criteria are the rendered layout and interaction in
-Chrome. Shortcut and fullscreen behavior is covered through the extracted
-binders.
+CSS layout and the playground's inline pointer handlers are checked through
+rendered interaction in Chrome. Entry tests inspect only critical boot markup
+and the return control's size contract, not computed layout. Shortcut and
+fullscreen behavior is covered through the extracted binders.
 Native graphics tests do not prove browser pointer capture or physical monitor
 placement. Timing is measured locally rather than asserted against a universal
 CI threshold; software rendering and desktop contention differ substantially.

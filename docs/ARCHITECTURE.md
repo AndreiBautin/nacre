@@ -10,6 +10,18 @@ usable. No referrer, arbitrary return URL, automatic reset or storage write is
 involved. URL tests cover hosted and local destinations and lookalikes; native
 navigation/fullscreen acceptance is separate.
 
+## Entry presentation
+
+`index.html` paints the navy boot background before loading scripts. The archive
+route in `src/main.ts` removes that boot class and keeps its existing gallery.
+The material playground mounts its return anchor before requesting a renderer.
+`src/ui/playground-entry.ts` keeps the canvas transparent until the first
+successful `renderer.draw` in `src/ui/playground.ts`, then reveals it with the
+520ms opacity transition in `src/ui/playground.css`. Reduced motion, GPU failure
+and a persisted page restore reveal immediately. An injected eight-second safety
+timer prevents a missing first frame from holding the entry state indefinitely;
+it does not delay a successful frame. The reveal only runs once.
+
 ## Material playground integration
 
 The ten-material playground is the default. `?studio=legacy` opens the preserved
@@ -37,6 +49,12 @@ magnetic-pool approximation, separate from the editable free-liquid solver.
 The particle toggle draws the same frame positions without changing simulation
 state. Paused scenes redraw only after view, scene or mode changes, reusing the
 existing density volume when geometry has not changed.
+The playground background pass in `src/platform/material-shaders.ts` and the
+custom-volume transmission background in `src/platform/shaders.ts` use the same
+analytic studio lighting: navy, teal and lilac gradients with broad curved folds
+and a soft contact pool at the material floor. The background has no time input,
+texture download or separate animation loop. The archive's original background
+function remains separate.
 The experimental route does not touch IndexedDB, migrate saved
 projects, or change existing sculpture snapshots. The archive link opens the
 old editor and its saved projects.

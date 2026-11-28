@@ -23,23 +23,26 @@ fn project(p:vec3f)->vec4f {
 }
 fn studioBackdrop(ro:vec3f, rd:vec3f, floorY:f32)->vec3f {
   let y=rd.y;
-  var col=mix(vec3f(.005,.009,.020),vec3f(.014,.023,.044),smoothstep(-1.0,.85,y));
-  col=mix(col,vec3f(.003,.006,.015),smoothstep(.2,1.0,rd.x*rd.x+rd.z*rd.z));
-  let teal=pow(max(0.0,dot(rd,normalize(vec3f(-.42,.52,.58)))),2.5);
-  let lilac=pow(max(0.0,dot(rd,normalize(vec3f(.66,.16,-.40)))),2.1);
-  col+=vec3f(.012,.032,.030)*teal;
-  col+=vec3f(.028,.012,.036)*lilac;
-  let fold=sin(atan2(rd.z,rd.x)*1.35+y*2.5);
-  col+=vec3f(.005,.012,.014)*smoothstep(.40,.92,fold*.5+.5)*(.35+.65*smoothstep(-.2,.9,y));
-  let fold2=sin(rd.x*2.2+y*1.6-rd.z*1.55);
-  col+=vec3f(.011,.006,.017)*smoothstep(.58,.96,fold2*.5+.5)*.5;
+  let band=y+.24*rd.x-.18*sin(rd.z*2.4+rd.x*1.8);
+  var col=mix(vec3f(.004,.008,.018),vec3f(.022,.034,.062),smoothstep(-1.05,.92,band));
+  col=mix(col,vec3f(.003,.005,.012),smoothstep(.22,1.0,rd.x*rd.x+rd.z*rd.z));
+  let fold=sin(dot(rd,vec3f(1.15,.55,-.72))+band*1.8);
+  let fold2=sin(dot(rd,vec3f(-.48,.92,.66))*1.6+band);
+  let satin=smoothstep(-.25,.78,fold)*.62+smoothstep(-.05,.9,fold2)*.38;
+  col+=vec3f(.020,.030,.034)*satin;
+  let teal=exp(-(band+.16)*(band+.16)*8.0)*exp(-(rd.z-.28)*(rd.z-.28)*2.6);
+  let lilac=exp(-(band-.30)*(band-.30)*7.0)*exp(-(rd.x+.22)*(rd.x+.22)*2.8);
+  col+=vec3f(.016,.058,.050)*teal;
+  col+=vec3f(.056,.018,.064)*lilac;
+  let sheen=exp(-band*band*3.6);
+  col+=vec3f(.012,.016,.022)*sheen*(.35+.65*satin);
   if(rd.y<-.02){
     let t=(floorY-ro.y)/rd.y;
     if(t>0.0){
       let p=ro+rd*t;
       let pool=exp(-dot(p.xz,p.xz)*.10);
-      let weight=smoothstep(-.02,-.50,rd.y);
-      col*=1.0-pool*.30*weight;
+      let weight=1.0-smoothstep(-.50,-.02,rd.y);
+      col*=1.0-pool*.62*weight;
       col+=vec3f(.006,.009,.015)*exp(-dot(p.xz,p.xz)*.028)*weight*(1.0-pool);
     }
   }

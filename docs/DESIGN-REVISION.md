@@ -1,5 +1,11 @@
 # Current direction: NACRE
 
+November 27 portfolio polish: use a quiet entry reveal and the same return
+chevron presentation as TERRA. Replace the two-tone horizontal stage split
+with a seamless, stylized navy and pearlescent studio backdrop. The material
+remains the focus; preserve direct manipulation, all ten scenes and the archive.
+This supersedes the plain background and visible stage rim in earlier notes.
+
 NACRE | Liquid Sculpture Studio. A dark navy gallery, an editable folded ribbon,
 and Slime as the default finish. Mercury moves through rippling silver
 reflections; Aurora flows in teal and violet. Slime is translucent and viscous: it settles under its own weight without a
