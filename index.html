@@ -1,15 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="nacre-boot">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#333a43" />
+    <meta name="theme-color" content="#070b13" />
+    <meta name="color-scheme" content="dark" />
     <meta
       name="description"
       content="Liquid sculpture studio. Shape, split, merge, and freeze simulated liquid."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=nacre-1" />
     <title>NACRE | Liquid Sculpture Studio</title>
+    <style>
+      /* Navy boot backdrop, painted before any script or stylesheet loads,
+         matching the playground stage so entry never flashes grey or white. */
+      html.nacre-boot,
+      html.nacre-boot body {
+        margin: 0;
+        height: 100%;
+        background: #070b13;
+        color-scheme: dark;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

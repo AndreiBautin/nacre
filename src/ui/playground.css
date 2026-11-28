@@ -16,6 +16,18 @@
   touch-action: none;
   cursor: grab;
 }
+.playground canvas {
+  opacity: 1;
+  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Entry: the opaque stage waits over the navy backdrop for its first
+   material frame (playground-entry.ts), then arrives once. */
+.playground.is-entering canvas {
+  opacity: 0;
+}
+.playground.entry-immediate canvas {
+  transition: none;
+}
 .playground canvas:active {
   cursor: grabbing;
 }
@@ -31,8 +43,14 @@
 .playground-header {
   position: absolute;
   left: 36px;
-  top: 30px;
+  top: max(16px, env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   pointer-events: none;
+}
+.playground-header .portfolio-return {
+  margin: 0 0 6px;
 }
 .playground-brand {
   font-size: 17px;
@@ -80,7 +98,7 @@
 }
 .playground-caption {
   position: absolute;
-  top: 127px;
+  top: 156px;
   left: 38px;
   pointer-events: none;
 }
@@ -219,7 +237,7 @@
 @media (max-width: 650px) {
   .playground-header {
     left: 22px;
-    top: 23px;
+    top: max(12px, env(safe-area-inset-top));
   }
   .playground-actions {
     right: 18px;
@@ -227,7 +245,7 @@
   }
   .playground-caption {
     left: 24px;
-    top: 115px;
+    top: 146px;
   }
   .playground-caption h1 {
     font-size: 32px;

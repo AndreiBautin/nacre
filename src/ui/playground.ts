@@ -11,6 +11,7 @@ import {
   createPlaygroundFailure,
   guardSimulationCommands,
 } from './playground-failure';
+import { createPlaygroundEntry } from './playground-entry';
 import { createMaterialPointer } from './playground-input';
 import { MaterialRenderer } from '../platform/material-renderer';
 import { runtime } from '../platform/runtime';
@@ -21,7 +22,7 @@ const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing application mount.');
 root.innerHTML = `<main class="playground" aria-label="NACRE material playground">
   <canvas id="material-stage" aria-label="Interactive material. Drag to shape it. Right-drag to orbit. Scroll to zoom."></canvas>
-  <header class="playground-header"><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio" title="Back to portfolio"></a></header>
+  <header class="playground-header"><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio" title="Back to portfolio"></a><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
   <nav class="material-dock" aria-label="Materials">${materialScenes.map((scene, index) => `<button data-material="${scene.id}" aria-label="${scene.name}" title="${scene.name} (${(index + 1) % 10})" aria-pressed="false" style="--swatch:${scene.color}"><img src="/materials/${scene.id}.png" alt="" width="72" height="54" draggable="false"><span>${scene.id === 'magnetic-particles' ? 'MAGNETIC' : scene.id === 'liquid-metal' ? 'METAL' : scene.name}</span></button>`).join('')}</nav>
@@ -32,6 +33,15 @@ root.innerHTML = `<main class="playground" aria-label="NACRE material playground
 root
   .querySelector<HTMLAnchorElement>('#portfolio-return')
   ?.setAttribute('href', portfolioHref(window.location));
+const entry = createPlaygroundEntry({
+  target: root.querySelector<HTMLElement>('.playground')!,
+  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  setTimer: (callback, ms) => window.setTimeout(callback, ms),
+  clearTimer: (handle) => window.clearTimeout(handle as number),
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) entry.restored();
+});
 const element = <T extends HTMLElement>(id: string): T => {
   const result = document.getElementById(id);
   if (!result) throw new Error(`Missing control ${id}`);
@@ -88,6 +98,7 @@ let samples = 0;
 let elapsed = 0;
 function failure(message: string): void {
   healthy = false;
+  entry.failed();
   if (stageFailure.enter(message)) log('error', 'gpu_failure');
 }
 function pauseLabel(): void {
@@ -349,6 +360,7 @@ void MaterialRenderer.create(canvas, failure)
             );
             needsDraw = false;
             geometryDirty = false;
+            entry.presented();
           }
           samples++;
           elapsed += actualDt;
