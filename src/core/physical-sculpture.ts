@@ -1,5 +1,5 @@
 import { createPreset } from './presets';
-import { IceShapes } from './ice-solid';
+import { IceShapes, isSolidIce } from './ice-solid';
 import { applySculptBrush, type SculptBrush } from './sculpt-brush';
 import type { MaterialFrame, MaterialInteraction } from './materials/types';
 
@@ -387,7 +387,16 @@ export class PhysicalSculpture {
           const d = distance(p, a, b);
           const rigid = Math.min(rigidity(s, a), rigidity(s, b));
           const strain = Math.abs(d / rest - 1);
-          if (strain > (brittle(s, a) || brittle(s, b) ? 0.28 : 2.5)) {
+          // Solid ice cracks when pulled apart, not when squeezed: on a
+          // landing the floor stops the bottom layer a tick before the
+          // layers above, and that brief compression must not shear the
+          // block into slabs. Contact and the ice's shape take compression;
+          // the knife, a crush and a hard pull still break it.
+          const solidPair = isSolidIce(s, a) && isSolidIce(s, b);
+          const fails = solidPair
+            ? d / rest - 1 > 0.28
+            : strain > (brittle(s, a) || brittle(s, b) ? 0.28 : 2.5);
+          if (fails) {
             s.bonds[k + 3] = 0;
             continue;
           }
