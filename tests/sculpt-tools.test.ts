@@ -509,6 +509,78 @@ describe('a knife swept along the view', () => {
     applySculptTool(wide, { ...deepKnife, radius: 0.7 }, 'extreme');
     expect(wide.positions).toEqual(still);
   });
+
+  it('does not treat distant unbonded faces as contact', () => {
+    const loose = (
+      pairs: ReadonlyArray<readonly [number, number, number]>,
+    ): SculptSnapshot => {
+      const body = deep();
+      body.bonds = [];
+      body.radius = 0.05;
+      for (let i = 0; i < 32; i++) {
+        body.positions[i * 3] = 2;
+        body.positions[i * 3 + 1] = 0;
+        body.positions[i * 3 + 2] = 0;
+      }
+      pairs.forEach(([x, y, z], index) => {
+        body.positions[index * 3] = x;
+        body.positions[index * 3 + 1] = y;
+        body.positions[index * 3 + 2] = z;
+      });
+      return body;
+    };
+    const same = (body: SculptSnapshot, tool: SculptTool): void => {
+      const before = structuredClone(body);
+      applySculptTool(body, tool, 'hard');
+      expect(body).toEqual(before);
+    };
+    same(
+      loose([
+        [-0.02, 0, -2],
+        [0.02, 0, 2],
+      ]),
+      { ...deepKnife, radius: 0.4 },
+    );
+    same(
+      loose([
+        [-0.02, -0.9, 0],
+        [0.02, 0.9, 0],
+      ]),
+      { ...deepKnife, radius: 0.4 },
+    );
+    const near = loose([
+      [-0.02, 0, 0],
+      [0.02, 0, 0],
+    ]);
+    applySculptTool(near, { ...deepKnife, radius: 0.4 }, 'gentle');
+    expect(near.positions[0]!).toBeLessThan(-0.02);
+    expect(near.positions[3]!).toBeGreaterThan(0.02);
+    const onPlane = loose([
+      [0, 0, 0],
+      [-0.02, 0, 0],
+    ]);
+    applySculptTool(onPlane, { ...deepKnife, radius: 0.4 }, 'gentle');
+    expect(onPlane.positions[0]!).toBeGreaterThan(0);
+    expect(onPlane.positions[3]!).toBeLessThan(-0.02);
+    const span: SculptTool = {
+      kind: 'knife',
+      from: [0, -8, 0],
+      to: [0, 8, 0],
+      normal: [0, 0, 1],
+      radius: 0.4,
+    };
+    const ended = loose([
+      [-0.02, 2, 0],
+      [0.02, 2, 0],
+      [-0.02, 2.4, 0],
+      [0.02, 2.4, 0],
+    ]);
+    const past = ended.positions.slice(6, 12);
+    applySculptTool(ended, { ...span, to: [0, 2, 0] }, 'hard');
+    expect(ended.positions[0]!).toBeLessThan(-0.02);
+    expect(ended.positions[3]!).toBeGreaterThan(0.02);
+    expect(ended.positions.slice(6, 12)).toEqual(past);
+  });
 });
 
 describe('frost over many ice particles', () => {

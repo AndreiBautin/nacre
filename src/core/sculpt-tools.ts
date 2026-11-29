@@ -189,13 +189,12 @@ function cutKnife(
     snapshot.bonds[k + 3] = 0;
     cut += 1;
   }
-  // No intact bond crossed. Part only soft matter that still touches
-  // across this slab. A wide gap, or matter on one side, stays put.
-  let touching = cut > 0;
-  if (!touching) {
-    const weld = snapshot.radius * 1.76;
-    let neg = -Infinity;
-    let pos = Infinity;
+  // No intact bond crossed. Part soft matter only when two particles in
+  // this slab actually meet across the cut. Sides alone are not contact:
+  // the nearest left and right faces may be units apart along the stroke.
+  const weld = snapshot.radius * 1.76 + 1e-4;
+  const slab: number[] = [];
+  if (cut === 0) {
     for (let i = 0; i < snapshot.materials.length; i++) {
       const place = placeOf(at(positions, i), tool.from, blade);
       if (
@@ -205,12 +204,24 @@ function cutKnife(
         Math.abs(place.depth) > SWEEP
       )
         continue;
-      if (place.side < 0) neg = Math.max(neg, place.side);
-      else pos = Math.min(pos, place.side);
+      slab.push(i);
     }
-    touching = neg > -Infinity && pos < Infinity && pos - neg <= weld;
+    let touching = false;
+    for (let a = 0; a < slab.length && !touching; a++) {
+      for (let b = a + 1; b < slab.length; b++) {
+        const left = placeOf(at(positions, slab[a]!), tool.from, blade).side;
+        const right = placeOf(at(positions, slab[b]!), tool.from, blade).side;
+        if (Math.min(left, right) > 0 || Math.max(left, right) < 0) continue;
+        if (
+          length(sub(at(positions, slab[a]!), at(positions, slab[b]!))) > weld
+        )
+          continue;
+        touching = true;
+        break;
+      }
+    }
+    if (!touching) return;
   }
-  if (!touching) return;
   // Each face ends at least `half` from the plane: together a gap wider
   // than the weld distance, bounded by the particle size, never the scene.
   const r = snapshot.radius;
@@ -230,7 +241,27 @@ function cutKnife(
     const inside = tool.radius - place.lateral;
     if (inside <= 0) continue;
     const reach = Math.min(1, inside / r);
-    const sign = side >= 0 ? 1 : -1;
+    // A particle sitting in the plane takes the opposite side from the
+    // neighbour it touches, so the pair actually parts.
+    let sign = side > 0 ? 1 : -1;
+    if (side === 0) {
+      sign = 1;
+      const here = p;
+      for (const other of slab) {
+        if (other === i) continue;
+        if (length(sub(here, at(positions, other))) > weld) continue;
+        const across = placeOf(at(positions, other), tool.from, blade).side;
+        if (across < 0) {
+          sign = 1;
+          break;
+        }
+        if (across > 0) {
+          sign = -1;
+          break;
+        }
+        sign = other < i ? 1 : -1;
+      }
+    }
     // A shift of `half` at the plane fading linearly to nothing at
     // `band + fade`: every face particle ends at least `half` off the
     // plane, and since the fade is gentler than one, particles keep their
