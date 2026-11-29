@@ -1,4 +1,5 @@
 import { createPreset } from './presets';
+import { IceShapes } from './ice-solid';
 import { applySculptBrush, type SculptBrush } from './sculpt-brush';
 import type { MaterialFrame, MaterialInteraction } from './materials/types';
 
@@ -275,6 +276,8 @@ export class PhysicalSculpture {
   private readonly cellSize: number;
   private readonly bondLookup = new Map<number, number>();
   private weldTick = 0;
+  /** Solid ice holds its shape (core/ice-solid.ts). */
+  private readonly ice: IceShapes;
   changed = true;
   brushMaterial: number | undefined;
   constructor(state: SculptSnapshot) {
@@ -306,7 +309,10 @@ export class PhysicalSculpture {
       temperatures: new Float32Array(state.temperatures),
       firedClay: new Float32Array(state.fired),
     };
-    this.sync();
+    // The shape solid ice keeps is the one this engine starts with: a saved
+    // or undone sculpture stays as it was.
+    this.ice = new IceShapes(state);
+    this.render();
   }
   release(): void {
     this.grip = false;
@@ -359,6 +365,7 @@ export class PhysicalSculpture {
     }
     for (let tick = 0; tick < steps; tick++) {
       this.before.set(p);
+      const holding = this.ice.prepare();
       for (let i = 0; i < s.materials.length; i++) {
         const k = i * 3;
         v[k + 1] = clamp(v[k + 1]! - 9.81 * dt, -16, 16);
@@ -401,6 +408,7 @@ export class PhysicalSculpture {
           }
         }
         if (pass === 0) this.contacts(this.weldTick++ % 12 === 0);
+        if (holding) this.ice.match(p);
         for (let i = 0; i < s.materials.length; i++) {
           const k = i * 3;
           p[k] = clamp(p[k]!, -2.55, 2.55);
@@ -423,7 +431,8 @@ export class PhysicalSculpture {
       (value, index) =>
         Math.abs(value - this.frame.positions[index]!) > 0.00001,
     );
-    this.sync();
+    // The solver's own motion is drawn, but never becomes ice's reference.
+    this.render();
   }
   private contacts(join: boolean): void {
     const s = this.state,
@@ -497,7 +506,16 @@ export class PhysicalSculpture {
       this.cells[key] = a;
     }
   }
+  /**
+   * Draw the sculpture after an edit made outside the solver (a knife pass,
+   * a brush): the edited shape becomes the shape solid ice keeps, so the
+   * edit does not spring back.
+   */
   sync(): void {
+    this.ice.rebase();
+    this.render();
+  }
+  private render(): void {
     this.frame.positions.set(this.state.positions);
     this.frame.temperatures?.set(this.state.temperatures);
     this.frame.firedClay?.set(this.state.fired);
