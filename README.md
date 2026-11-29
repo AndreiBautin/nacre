@@ -17,7 +17,8 @@ dents, ice bonds fracture, and refreezing bonds nearby melted ice in its new sha
 Drag with Sculpt to shape, right-drag to orbit, and scroll to zoom. Bottom choices
 switch between separately saved materials. Tool choices equip without applying
 an effect: drag Knife across the material, or click its surface to cast Fireball
-or Frost. Power sets the strength. Missed shots leave the artwork unchanged.
+or Frost. Tools use a consistent balanced strength, with no power dropdown.
+Missed shots leave the artwork unchanged.
 Keys 1–3 select materials, P inspects particles, Space pauses and R resets with
 Undo available. Reduced motion starts paused; hidden tabs stop simulation/GPU work
 and cancel unfinished tests.

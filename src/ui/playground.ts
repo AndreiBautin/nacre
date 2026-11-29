@@ -2,7 +2,6 @@ import './playground.css';
 import { SculptHistory } from '../core/sculpt-history';
 import {
   PhysicalSculpture,
-  type ForcePreset,
   type SculptSnapshot,
 } from '../core/physical-sculpture';
 import { requestSculptTool } from '../platform/sculpt-service';
@@ -51,7 +50,7 @@ root.innerHTML = `<main class="playground" aria-label="NACRE material playground
   <header class="playground-header"><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio" title="Back to portfolio"></a><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
-  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['hand', 'knife', 'fire', 'frost'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'hand'}">${{ hand: 'Sculpt', knife: 'Knife', fire: 'Fireball', frost: 'Frost' }[tool]}</button>`).join('')}</div><div class="test-options"><label>Power <select id="test-force"><option value="gentle">Gentle</option><option value="hard" selected>Hard</option><option value="extreme">Extreme</option></select></label><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
+  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['hand', 'knife', 'fire', 'frost'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'hand'}">${{ hand: 'Sculpt', knife: 'Knife', fire: 'Fireball', frost: 'Frost' }[tool]}</button>`).join('')}</div><div class="test-options"><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
   <nav class="material-dock" aria-label="Materials">${playgroundScenes.map((scene, index) => `<button type="button" data-material="${scene.id}" title="${scene.name} (${index + 1})" aria-pressed="false"><span>${scene.name}</span><small>${materialHints[scene.id]}</small></button>`).join('')}</nav>
   <div class="playground-status" id="material-status" role="status">CONNECTING TO GPU</div>
   <a class="playground-help" href="./?studio=legacy">SCULPTURE ARCHIVE ↗</a>
@@ -199,12 +198,10 @@ async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
   if (tool.kind !== 'knife') toolView.launch(x, y);
   const timer = window.setTimeout(() => controller.abort(), 8000);
   try {
-    const preset = element<HTMLSelectElement>('test-force')
-      .value as ForcePreset;
     const result = await requestSculptTool(
       engine.state,
       tool,
-      preset,
+      'hard',
       controller.signal,
     );
     if (tool.kind !== 'knife' && !reduced.matches) {

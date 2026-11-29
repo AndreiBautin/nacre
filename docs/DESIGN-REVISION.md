@@ -8,6 +8,7 @@ restores that workspace; Reset only resets the active material with Undo availab
 The older mixed save and archive projects remain untouched.
 
 Choose Sculpt, Knife, Fireball or Frost to equip a tool, without changing matter.
+Keep the main controls dropdown-free; tools use the balanced `hard` preset.
 Drag the visible blade through the sculpture to cut along that stroke. Aim a
 projectile at the material to heat or chill a bounded impact area. Right-drag and
 scroll remain camera controls. No canned drop/launch/crush buttons in the main UI.
