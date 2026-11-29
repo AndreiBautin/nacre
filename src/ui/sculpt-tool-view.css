@@ -106,10 +106,10 @@
 }
 .sculpt-tool-orb-core {
   position: absolute;
-  left: -9px;
-  top: -9px;
-  width: 18px;
-  height: 18px;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   background: radial-gradient(
     circle at 38% 34%,

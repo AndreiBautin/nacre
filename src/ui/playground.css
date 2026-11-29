@@ -14,7 +14,7 @@
 }
 .test-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
 }
 .sculpt-tests button {
@@ -29,6 +29,10 @@
 .sculpt-tests button:hover {
   color: #a4e4ed;
   border-color: currentColor;
+}
+.sculpt-tests button[aria-pressed='true'] {
+  color: #c9f9df;
+  border-color: #92d9b2;
 }
 .sculpt-tests button:disabled {
   opacity: 0.35;
@@ -63,7 +67,7 @@
     max-width: none;
   }
   .test-actions {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
   }
   .test-options {
@@ -99,6 +103,9 @@
 }
 .playground canvas:active {
   cursor: grabbing;
+}
+.playground canvas.tool-equipped {
+  cursor: none;
 }
 .playground button,
 .playground a {

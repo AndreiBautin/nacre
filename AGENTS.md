@@ -24,10 +24,11 @@
   Do not replace it with a bare verify: Vite rebuilds dist and erases the
   commit/hash record required by the archive's live provenance check.
 
-- New main playgrounds start with a mixed-material folded sculpture under normal
-  gravity. Never replace a restored sculpture with the demo. Bottom material tabs
-  select the sculpting brush, not a destructive scene reset. The archive retains
-  its fold/slime default and unchanged legacy formats.
+- The November 28 single-material direction supersedes the mixed playground.
+  Bottom tabs switch independent Slime/Clay/Ice saves and undo histories. Never
+  overwrite another material or the older mixed-save key. Tools equip on selection;
+  actual canvas gestures send bounded localized impacts to the stateless backend.
+  Preserve the old API and archive formats. Reset affects only the active material.
 
 - Slime uses elastic particle physics while playing, including on startup. Pause holds its actual particles still. Other animated finishes use shading. Never auto-orbit the camera; frozen anchors stay exact. Keep legacy material indices stable.
 

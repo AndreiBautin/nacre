@@ -1,5 +1,14 @@
 # Testing
 
+The single-material revision adds `material-workspaces.test.ts`: independent
+homogeneous state, saved damage/temperature/fired progress, invalid cross-material
+saves, corrupt/blocked storage, and preservation of the earlier mixed key.
+Direct-tool tests protect bounded local cuts and thermal impacts, misses and HTTP
+validation. Native interaction and appearance require separate acceptance; unit
+tests cannot establish that a blade looks or feels convincing. The model remains
+an artistic bonded-particle approximation, without chemical combustion or a
+resolved knife/fluid collision mesh.
+
 The mixed revision adds `physical-sculpture.test.ts` for bounded deterministic
 matter, valid topology, real gravity/grabs, damage persistence, thermal phase
 changes, refrozen bonds, firing irreversibility and HTTP rejection.

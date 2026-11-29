@@ -25,8 +25,6 @@ export interface SculptToolView {
 
 /** How many recent pointer positions the knife's trail keeps. */
 export const TRAIL_POINTS = 12;
-/** The orb is held this far below and right of the aim, in CSS pixels. */
-export const ORB_OFFSET = { x: 22, y: 20 } as const;
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -216,6 +214,12 @@ export function createSculptToolView(
     const box = host.getBoundingClientRect();
     return { x: x - box.left, y: y - box.top };
   };
+  // A held spell sits near the lower-right hand position, separate from its
+  // aimed impact. This gives an aimed cast a readable flight across the stage.
+  const heldOrb = (): Point => ({
+    x: host.clientWidth * 0.78,
+    y: host.clientHeight * 0.78,
+  });
   const place = (node: HTMLElement, p: Point, extra = ''): void => {
     node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)${extra}`;
   };
@@ -277,7 +281,7 @@ export function createSculptToolView(
         } else if (trail.length > 0) clearTrail();
       } else if (tool === 'fire' || tool === 'frost') {
         place(aim, p);
-        place(orb, { x: p.x + ORB_OFFSET.x, y: p.y + ORB_OFFSET.y });
+        place(orb, heldOrb());
       }
       show();
     },
@@ -292,10 +296,7 @@ export function createSculptToolView(
       if (disposed || !finite(x, y)) return;
       if (tool !== 'fire' && tool !== 'frost') return;
       const target = local(x, y);
-      const from =
-        at === undefined
-          ? target
-          : { x: at.x + ORB_OFFSET.x, y: at.y + ORB_OFFSET.y };
+      const from = heldOrb();
       stopBurst();
       projectile.dataset.tool = tool;
       projectile.style.setProperty(

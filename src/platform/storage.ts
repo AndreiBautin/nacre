@@ -98,6 +98,39 @@ import {
   parseSculpture,
   type SculptSnapshot,
 } from '../core/physical-sculpture';
+import {
+  parseMaterialSculpture,
+  type WorkspaceMaterial,
+} from '../core/material-workspaces';
+
+/** Separate per-material namespace; the earlier mixed artwork stays untouched. */
+export function readMaterialSculpture(
+  material: WorkspaceMaterial,
+): SculptSnapshot | undefined {
+  try {
+    const raw = localStorage.getItem(`nacre-material-${material}-v1`);
+    return raw && raw.length < 900_000
+      ? parseMaterialSculpture(JSON.parse(raw) as unknown, material)
+      : undefined;
+  } catch {
+    return;
+  }
+}
+export function saveMaterialSculpture(
+  material: WorkspaceMaterial,
+  snapshot: SculptSnapshot,
+): boolean {
+  try {
+    const valid = parseMaterialSculpture(snapshot, material);
+    if (!valid) return false;
+    const serialized = JSON.stringify(valid);
+    if (serialized.length >= 900_000) return false;
+    localStorage.setItem(`nacre-material-${material}-v1`, serialized);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const PHYSICAL_SAVE_KEY = 'nacre-physical-sculpture-v1';
 /** Separate namespace: never migrates or overwrites archive projects. */

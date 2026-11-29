@@ -1,5 +1,24 @@
 # Architecture
 
+# Direct material workspaces
+
+The current entry in `ui/playground.ts` selects one material. `core/material-workspaces.ts`
+creates and validates a homogeneous particle sculpture; `platform/storage.ts`
+persists three independent `nacre-material-<material>-v1` snapshots. The previous
+mixed key is never overwritten. Each material also has its own six-state Undo
+history for this session. Reset and switching release gestures; switching cancels
+unfinished service requests before restoring the next material.
+
+A tool choice only equips. A knife stroke projects onto a camera-facing plane;
+projectiles ray-pick an actual particle, rejecting empty-space clicks. The bounded
+tool geometry travels through `platform/sculpt-service.ts` to `server/worker.ts`
+and `core/sculpt-tools.ts`, which modifies only intersecting bonds or an impact
+neighborhood. The response must retain the same particle count and identities.
+Simulation pauses during the request; a copied checkpoint precedes adoption.
+`ui/sculpt-tool-view.ts` supplies the visible blade/projectile and success feedback.
+The existing API and mixed renderer remain for compatibility and regression tests.
+The older mixed-playground trace below describes that retained implementation.
+
 ## Portfolio return
 
 Both the material playground and archive editor expose a same-tab Portfolio

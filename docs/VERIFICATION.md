@@ -1,5 +1,33 @@
 # Acceptance evidence
 
+## November 28 single materials and direct tools
+
+The integrated code passed `npm run verify`: 206 tests in 23 files, strict
+typecheck, lint, formatting, secret/boundary probes, native D3D12 WebGPU readback,
+and client/Worker builds. Seven added core regressions reproduce the former
+invisible/rejoining knife cut and invalid frost bond order on the original code.
+Frost pair lookup is now O(bonds + nearby particles squared), rather than scanning
+all bonds for every pair. All previous engine and archive tests remain.
+
+Native Chrome at loopback port 4386, in the existing fullscreen project tab,
+showed homogeneous Slime, Clay and Ice workspaces. Choosing a tool caused no
+effect. A visible knife dragged through Clay opened a local groove, which remained
+visible after reload while the sculpture resumed settling under gravity. An aimed
+fireball was observed in flight from the held orb to the material; the API result
+enabled Undo, and Undo reported restoration. An aimed Frost request completed and
+enabled Undo. Switching from edited Ice to fresh Clay and back retained the Ice
+artwork. The displayed count stayed at 1,247 particles and about 60 FPS on this
+desktop; this is an observation, not a performance guarantee.
+
+Each knife gesture is a straight bounded blade pass from press to release, applied
+on release, not a resolved curved knife mesh. Thin grooves are limited by the
+particle/density resolution; soft pieces may join again when brought into contact.
+Fire and Frost use artistic thermal thresholds, without combustion chemistry.
+Mobile/touch, live reduced-motion changes, device-loss recovery and long sessions
+were not accepted in the browser. Earlier mixed artwork stays in its old browser
+key, not imported into the new material workspaces. Publication provenance and
+post-publication browser evidence are recorded separately in the control receipt.
+
 ## November 28 mixed sculpture and stateless tests
 
 Baseline verify passed 172 tests across 18 files, including native WebGPU.

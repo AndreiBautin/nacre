@@ -1,16 +1,19 @@
 # A one-minute walkthrough
 
-Open NACRE, stretch the gel, switch to clay and leave a dent, then gather the
-magnetic grains into chains. Pause and toggle particles to show the state that
-actually drives the rendered surface. Reset makes the demo repeatable.
+Open NACRE and stretch Slime. Choose Knife and drag a straight cut through the
+material. Switch to Ice and aim a Fireball at its surface, then chill that area
+with Frost. Undo a cast, return to Slime and show that its edits were retained.
+Pause and toggle particles to show the state behind the continuous surface.
 
-The design decision is a shared frame contract with separate material engines.
-`src/core/materials/` receives explicit time, seeded randomness and pointer input;
-`src/application/materials.ts` registers scenes; `src/ui/playground.ts` maps
-browser gestures into that contract. `src/platform/material-renderer.ts` chooses
-the rendering path. [ARCHITECTURE.md](ARCHITECTURE.md) traces this end to end.
+The current design separates tool commands from continuous animation.
+`src/ui/playground.ts` equips tools and projects gestures into bounded world
+geometry. `src/server/worker.ts` validates snapshots and tool requests, then
+`src/core/sculpt-tools.ts` applies local bond cuts or thermal impacts. The browser
+advances `PhysicalSculpture` under gravity between commands; the renderer builds
+its density surface from those actual particles. Each material has its own saved
+snapshot and in-session Undo history. [ARCHITECTURE.md](ARCHITECTURE.md) traces it.
 
-Gel uses elastic bonds, clay yields those bonds, and metal uses unbonded local
+The retained legacy engines are a separate archive path. Gel uses elastic bonds, clay yields those bonds, and metal uses unbonded local
 pressure/cohesion/viscosity. Grains form local magnetic chains. Silk is a pinned
 position-based cloth with per-triangle aerodynamic forces. Ferrofluid is a
 spring-driven heightfield. Smoke advects and recycles puffs through vortices;
@@ -34,7 +37,8 @@ smoke rather than a high-resolution fluid grid. Browser compatibility depends on
 WebGPU. Describe measured desktop performance as measured desktop performance.
 
 The archive remains available for saved sculptures and compatible backups.
-The playground itself has no backend or persistent personal data. Known import
+The main playground has a real stateless backend and browser-local artwork; it
+does not retain server records or personal accounts. Known import
 boundaries are validated before replacing artwork, and source/GPU limits are
 checked by the release gate. Tests execute actual production shaders; a separate
 browser pass checks gestures and the deployed origin. See [verification](VERIFICATION.md)

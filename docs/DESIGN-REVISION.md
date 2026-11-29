@@ -1,5 +1,21 @@
 # Current direction: NACRE
 
+# November 28 — one material and direct tools
+
+This supersedes the mixed-material main playground below. Slime, Clay and Ice
+each have their own browser save and in-session Undo history. Switching materials
+restores that workspace; Reset only resets the active material with Undo available.
+The older mixed save and archive projects remain untouched.
+
+Choose Sculpt, Knife, Fireball or Frost to equip a tool, without changing matter.
+Drag the visible blade through the sculpture to cut along that stroke. Aim a
+projectile at the material to heat or chill a bounded impact area. Right-drag and
+scroll remain camera controls. No canned drop/launch/crush buttons in the main UI.
+The existing same-origin stateless service applies real bond/thermal changes;
+visual impact feedback follows a successful response, and failures retain the art.
+
+## Superseded mixed-material direction
+
 November 28 mixed-sculpture revision supersedes isolated main scenes: keep
 slime, clay and ice together in the current sculpting view, with standard gravity
 and no pins. Bottom tabs select material brushes. Controls apply drop, launch,
