@@ -52,15 +52,24 @@ export interface KnifeProfile {
   readonly score: number;
   /** Fastest the faces move, in particle radii per second. */
   readonly speed: number;
+  /**
+   * How fast the blade works through the cut, in cut-lengths per second:
+   * each touched bond starts to give only once the blade reaches it,
+   * ordered along the stroke and then into the body away from the viewer.
+   * 0 means the whole line is taken at once (ice is scored all along).
+   */
+  readonly sweep: number;
+  /** Before it gives, ice yields this little (in particle radii) under the blade. */
+  readonly prestrain: number;
 }
 
 export const KNIFE_PROFILES: Readonly<Record<number, KnifeProfile>> = {
   // Slime: faces lead the bonds, so the bridge stretches before it parts.
-  0: { sever: 0.8, lead: 1.6, score: 0, speed: 5 },
+  0: { sever: 0.8, lead: 1.3, score: 0, speed: 5, sweep: 0.9, prestrain: 0 },
   // Clay: even, a little resistance, faces follow the bonds.
-  1: { sever: 1.8, lead: 1, score: 0, speed: 8 },
+  1: { sever: 1.8, lead: 1, score: 0, speed: 8, sweep: 1.5, prestrain: 0 },
   // Ice: scored with no motion until it gives, then a short sharp snap.
-  2: { sever: 2.6, lead: 1, score: 0.7, speed: 40 },
+  2: { sever: 2.6, lead: 1, score: 0.7, speed: 80, sweep: 0, prestrain: 0.25 },
 };
 
 /** The longest step `advance` applies, in seconds. */
@@ -69,6 +78,11 @@ const WALL = 2.55;
 const FLOOR = -1.25;
 /** Below this, a remaining motion counts as done. */
 const DONE = 1e-6;
+
+const unitOf = (v: readonly number[]): [number, number, number] => {
+  const n = Math.hypot(v[0]!, v[1]!, v[2]!) || 1;
+  return [v[0]! / n, v[1]! / n, v[2]! / n];
+};
 
 const profileOf = (material: number | undefined): KnifeProfile =>
   KNIFE_PROFILES[material ?? 1] ?? KNIFE_PROFILES[1]!;
@@ -86,6 +100,15 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
   const damage = new Float32Array(bondCount);
   const touched = new Uint8Array(bondCount);
   const cutBonds: number[] = [];
+  /**
+   * Where each touched bond lies in the cut, 0 to 1: how far along the
+   * stroke, then how deep into the body from the viewer. The blade reaches
+   * a bond when the pass has run `reach / sweep` seconds.
+   */
+  const reach = new Float32Array(bondCount);
+  /** Particles at either end of a touched bond: the cut's faces. */
+  const face = new Uint8Array(count);
+  let elapsed = 0;
   let accepting = baseline !== undefined;
   let cancelled = false;
   let lastStroke: Knife | undefined;
@@ -126,14 +149,65 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
       };
       const target = cutSculpture(baseline, lastStroke);
       if (!target) return;
-      // Bonds only ever join the cut.
+      // Bonds only ever join the cut. Each is placed in the cut by its
+      // midpoint at the press: along the stroke's screen direction, and in
+      // depth along the view. Deterministic: position only.
+      const view = unitOf(lastStroke.normal);
+      const stroke: [number, number, number] = [
+        lastStroke.to[0] - lastStroke.from[0],
+        lastStroke.to[1] - lastStroke.from[1],
+        lastStroke.to[2] - lastStroke.from[2],
+      ];
+      const sv =
+        stroke[0] * view[0] + stroke[1] * view[1] + stroke[2] * view[2];
+      const across: [number, number, number] = [
+        stroke[0] - view[0] * sv,
+        stroke[1] - view[1] * sv,
+        stroke[2] - view[2] * sv,
+      ];
+      const span = Math.max(
+        1e-12,
+        across[0] * across[0] + across[1] * across[1] + across[2] * across[2],
+      );
+      const added: number[] = [];
       for (let b = 0; b < bondCount; b++) {
         if (touched[b]) continue;
         if (baseline.bonds[b * 4 + 3] === 1 && target.bonds[b * 4 + 3] === 0) {
           touched[b] = 1;
           cutBonds.push(b);
+          added.push(b);
+          face[baseline.bonds[b * 4]!] = 1;
+          face[baseline.bonds[b * 4 + 1]!] = 1;
         }
       }
+      const depths = added.map((b) => {
+        const ia = baseline.bonds[b * 4]! * 3;
+        const ib = baseline.bonds[b * 4 + 1]! * 3;
+        const m = [0, 1, 2].map(
+          (axis) =>
+            (baseline.positions[ia + axis]! + baseline.positions[ib + axis]!) /
+              2 -
+            lastStroke!.from[axis]!,
+        );
+        const along =
+          (m[0]! * across[0] + m[1]! * across[1] + m[2]! * across[2]) / span;
+        const depth = m[0]! * view[0] + m[1]! * view[1] + m[2]! * view[2];
+        return { b, along: Math.min(1, Math.max(0, along)), depth };
+      });
+      let nearest = Infinity;
+      for (const d of depths) nearest = Math.min(nearest, d.depth);
+      const keys = depths.map(({ along, depth }) =>
+        Math.min(
+          1,
+          0.6 * along + 0.4 * Math.min(1, Math.max(0, depth - nearest)),
+        ),
+      );
+      // Counted from the first bond the blade meets, so contact is prompt.
+      let first = Infinity;
+      for (const key of keys) first = Math.min(first, key);
+      depths.forEach(({ b }, n) => {
+        reach[b] = keys[n]! - first;
+      });
       // Each particle keeps the larger of its old and new goals, so a stroke
       // drawn back never asks for motion to be undone.
       for (let i = 0; i < count; i++) {
@@ -158,8 +232,10 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
       const dt = Math.min(seconds, MAX_STEP);
       const r = baseline.radius;
       let changed = false;
-      // Bonds: damage grows at the material's pace; a bond at 1 opens, and
-      // while the pass runs, a bond it opened stays open (no weld back).
+      // Bonds: once the blade reaches a bond, its damage grows at the
+      // material's pace; a bond at 1 opens, and while the pass runs, a bond
+      // it opened stays open (no weld back).
+      elapsed += dt;
       let sum = 0;
       for (const b of cutBonds) {
         const k = b * 4;
@@ -170,7 +246,9 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
         )
           continue;
         const profile = profileOf(baseline.materials[baseline.bonds[k]!]);
-        damage[b] = Math.min(1, damage[b]! + profile.sever * dt);
+        const arrived =
+          profile.sweep <= 0 || elapsed * profile.sweep >= reach[b]!;
+        if (arrived) damage[b] = Math.min(1, damage[b]! + profile.sever * dt);
         sum += damage[b]!;
       }
       mean = cutBonds.length === 0 ? 1 : sum / cutBonds.length;
@@ -198,15 +276,19 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
       // more than a particle radius: across the cut, not along a groove)
       // is kept open, so the faces are not re-joined behind the blade. Only
       // those bonds, and only bonds the solver added after the press.
+      // Only between the cut's own faces, and only once the blade has begun.
       const across = (ia: number, ib: number): boolean =>
         Math.hypot(
           goal[ia]! - goal[ib]!,
           goal[ia + 1]! - goal[ib + 1]!,
           goal[ia + 2]! - goal[ib + 2]!,
         ) > r;
-      for (let k = bondCount * 4; k < live.bonds.length; k += 4) {
+      for (let k = bondCount * 4; mean > 0 && k < live.bonds.length; k += 4) {
         if (live.bonds[k + 3] !== 1) continue;
-        if (across(live.bonds[k]! * 3, live.bonds[k + 1]! * 3)) {
+        const a = live.bonds[k]!;
+        const b = live.bonds[k + 1]!;
+        if (!face[a] || !face[b]) continue;
+        if (across(a * 3, b * 3)) {
           live.bonds[k + 3] = 0;
           changed = true;
         }
@@ -221,11 +303,15 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
         const gz = goal[k + 2]!;
         if (gx === 0 && gy === 0 && gz === 0) continue;
         const profile = profileOf(baseline.materials[i]);
+        const size = Math.hypot(gx, gy, gz);
+        // Ice: before the snap, a prestrain of at most a quarter radius
+        // under the blade, growing with the score; then the whole way.
         const progress =
           profile.score > 0
             ? mean >= profile.score
               ? 1
-              : 0
+              : Math.min(1, (profile.prestrain * r) / size) *
+                Math.min(1, mean / profile.score)
             : Math.min(1, mean * profile.lead);
         const wantX = gx * progress - applied[k]!;
         const wantY = gy * progress - applied[k + 1]!;
@@ -274,7 +360,12 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
           live.positions[ia + 1]! - live.positions[ib + 1]!,
           live.positions[ia + 2]! - live.positions[ib + 2]!,
         );
-        live.bonds[k + 2] = Math.min(1, Math.max(0.0011, d));
+        const rest = Math.min(1, Math.max(0.0011, d));
+        // A changed rest length is a real edit: the caller must save it.
+        if (Math.abs(rest - live.bonds[k + 2]!) > 1e-12) {
+          live.bonds[k + 2] = rest;
+          changed = true;
+        }
       }
       return changed;
     },
