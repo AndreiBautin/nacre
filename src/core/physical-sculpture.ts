@@ -1,4 +1,5 @@
 import { createPreset } from './presets';
+import { applySculptBrush, type SculptBrush } from './sculpt-brush';
 import type { MaterialFrame, MaterialInteraction } from './materials/types';
 
 export const SCULPT_LIMIT = 1600;
@@ -310,6 +311,18 @@ export class PhysicalSculpture {
   release(): void {
     this.grip = false;
     this.grabbed.fill(0);
+  }
+  /**
+   * One step of a pinch or smooth brush (core/sculpt-brush.ts) on the live
+   * sculpture: no gravity, no solver pass. The drawn frame follows at once.
+   * True, and `changed` set, only if a particle moved.
+   */
+  brush(brush: SculptBrush, seconds: number): boolean {
+    const moved = applySculptBrush(this.state, brush, seconds);
+    if (!moved) return false;
+    this.changed = true;
+    this.sync();
+    return true;
   }
   step(seconds: number, input?: MaterialInteraction): void {
     if (!Number.isFinite(seconds) || seconds <= 0) return;
