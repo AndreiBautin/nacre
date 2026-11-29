@@ -1034,7 +1034,7 @@ describe('a full cut in the corner of floor and wall', () => {
     const s = cornered();
     const start = s.positions.slice();
     // Down through where the body's centre is drawn, the whole view height.
-    const { eye, forward, right, up } = cameraBasis(camera);
+    const { eye, forward, right } = cameraBasis(camera);
     const [cx, cy, cz] = centreOf(s, body(s));
     const rel: Vec3 = [cx - eye[0], cy - eye[1], cz - eye[2]];
     const ahead =
@@ -1051,7 +1051,6 @@ describe('a full cut in the corner of floor and wall', () => {
       { x: sx, y: 10 },
       { x: sx, y: 850 },
     );
-    void up;
     expect(tool?.kind).toBe('knife');
     const knife = tool as Extract<SculptTool, { kind: 'knife' }>;
     // The exact cut normal, as sculpt-tools builds it: not horizontal.

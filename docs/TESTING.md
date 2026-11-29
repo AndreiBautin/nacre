@@ -160,6 +160,12 @@ the glass branch. The current URL-confidence restriction blocks further native
 browser review; no alternate driver is used to work around it.
 Current evidence belongs in [VERIFICATION.md](VERIFICATION.md).
 
+The full-slice GPU regression also settles real Slime against the floor and
+back wall, projects an oblique screen gesture, and requires two substantial
+reconstructed silhouettes. This catches intact-looking cuts caused by a rigid
+piece having no room along the exact blade normal; centred seeds alone miss it.
+The old 91cabb6 implementation fails that case with one silhouette.
+
 ## Deliberately not tested
 
 CSS layout and the playground's inline pointer handlers are checked through

@@ -414,7 +414,7 @@ describe('a through cut in the floor and positive-z corner', () => {
         for (let axis = 0; axis < 3; axis++)
           expect(
             opened.positions[i * 3 + axis]! - body.positions[i * 3 + axis]!,
-          ).toBe(shift[axis]);
+          ).toBeCloseTo(shift[axis]!, 12);
       }
     }
     expect(insideRoom(opened)).toBe(true);

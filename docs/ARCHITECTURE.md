@@ -32,8 +32,12 @@ consistent side for particles exactly on the cutting plane, then labels intact
 bond components. A pass that disconnects a body separates the resulting pieces
 as whole shapes, targeting ten particle radii of clearance so soft surfaces can
 settle separately, using uniform translations limited by each side's available
-room. A pinned side gives its unused separation to the other side when possible;
-no per-particle clamping distorts a separated piece. A pass still joined around
+room. Each side can choose the cut normal, its horizontal projection or an
+aligned room axis. A bounded search chooses the pair that opens the original
+cut plane furthest, with total movement capped at twelve radii. This allows
+sideways separation when an oblique normal would pin one half to the floor
+and the other to a wall. A pinned side gives its unused separation to the
+other side when possible; no per-particle clamping distorts a separated piece. A pass still joined around
 its ends opens only a local groove.
 An actual nearby pair, found with a spatial grid, is required to part touching
 unbonded matter; unrelated fragments stay where they are. This is a physical

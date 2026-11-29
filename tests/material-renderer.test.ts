@@ -503,5 +503,34 @@ test('a full slime slice reconstructs two substantial separate pieces', async ()
     oblique,
   );
   expect(areas(mask(afterPlay))).toHaveLength(2);
+  // A settled body at the back wall has room sideways, but a small downward
+  // component of an oblique cut can pin an entire side against the floor.
+  const corner = new PhysicalSculpture(createMaterialSculpture('slime'));
+  for (let step = 0; step < 600; step++) corner.step(1 / 60);
+  let maxZ = -Infinity;
+  for (let k = 2; k < corner.state.positions.length; k += 3)
+    maxZ = Math.max(maxZ, corner.state.positions[k]!);
+  for (let k = 2; k < corner.state.positions.length; k += 3)
+    corner.state.positions[k]! += 2.55 - maxZ;
+  const cornerStroke = projectCutStroke(
+    corner.state,
+    oblique,
+    { left: 0, top: 0, width: 1920, height: 1080 },
+    { x: 850, y: 300 },
+    { x: 850, y: 940 },
+  );
+  expect(cornerStroke?.kind).toBe('knife');
+  if (cornerStroke?.kind !== 'knife') throw new Error('Expected corner slice');
+  const cornerCut = cutSculpture(corner.state, cornerStroke);
+  expect(cornerCut).toBeDefined();
+  const cornerPieces = new PhysicalSculpture(cornerCut!);
+  const cornerPixels = await capture(
+    cornerPieces.frame,
+    'slime-floor-wall-split',
+    false,
+    true,
+    oblique,
+  );
+  expect(areas(mask(cornerPixels))).toHaveLength(2);
   expect(errors).toEqual([]);
 }, 30000);

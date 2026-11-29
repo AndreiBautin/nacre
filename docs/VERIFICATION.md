@@ -1,5 +1,14 @@
 # Acceptance evidence
 
+## Floor and wall split regression
+
+Native acceptance exposed a case the centred seed did not cover: a settled
+sculpture against the floor and back wall. The oblique blade normal had small
+vertical/depth components that pinned both rigid halves, leaving no visible
+opening even though the cut severed bonds. The added production-renderer case
+failed on 91cabb6 with one substantial silhouette. Its result after correction
+and the saved-sculpture browser check belong in the external control receipt.
+
 ## Full physical slime split
 
 The previous immediate cut produced a narrow groove. A new production-renderer
