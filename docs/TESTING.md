@@ -1,3 +1,10 @@
+`cut-gesture.test.ts` carries a screen drag through the real `/api/sculpt` route
+for Slime, Clay and Ice under a translated scene and rotated camera. It verifies
+bond opening, visible face separation, identity/thermal preservation, background
+misses and the untouched far half of a short cut. Unbonded contact regressions
+reject particles far apart along the stroke or view, even when their signed
+sides are close.
+
 The screen-to-cut regressions in `cut-stroke.test.ts` cover actual sculpture
 bounds, perspective, rotated views, offsets, final endpoints and invalid drags.
 The cut depth tests exercise material behind the stroke plane and finite misses.

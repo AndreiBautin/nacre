@@ -24,6 +24,10 @@ visible, with no cutting mark or knife model at rest. The line previews the
 press-to-release slice; geometry and physics own the resulting separation. The former GPU blade in
 `platform/knife-renderer.ts` and `platform/knife-shader.ts` remains preserved and
 tested, but is no longer imported by the playground or allocated at runtime.
+The finite stroke is extruded parallel to the mean view, rather than fanned from
+the eye: its plane is perspective-correct, while its endpoint coverage at other
+depths is an approximation. It cuts directly occluded material in the bounded
+sweep too. This is a through-body cutting gesture, not a resolved blade mesh.
 The existing API and mixed renderer remain for compatibility and regression tests.
 The older mixed-playground trace below describes that retained implementation.
 
