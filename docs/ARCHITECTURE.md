@@ -33,7 +33,8 @@ changing tools, switching materials or leaving the page ends the owned stroke.
 
 The older fire/frost service, protocol and projectile-view modules remain in
 source and tests for compatibility. They are outside the main playground import
-graph. The main toolbar exposes Sculpt, Knife, Pinch and Smooth.
+graph. The main toolbar exposes Sculpt, Knife and Smooth. Pinch was removed
+from the UI after user review; its core implementation and tests remain internal.
 Cutting keeps the normal mouse pointer with no overlay, stroke line, trail or
 knife model, even during a drag. Geometry and physics own the resulting
 press-to-release separation. `core/sculpt-tools.ts` severs bonds using a

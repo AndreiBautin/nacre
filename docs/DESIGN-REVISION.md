@@ -1,5 +1,12 @@
 # Current direction: NACRE
 
+## Latest correction: remove Pinch
+
+The approved visible toolkit is Sculpt, Knife and Smooth. The user rejected
+Pinch after trying it. Remove its button, hint and fourth toolbar column on
+desktop and mobile. Preserve existing artwork, Smooth and the working knife.
+This supersedes the four-tool approval recorded below.
+
 ## November 28 ? sculpting toolkit
 
 The approved main toolbar is Sculpt, Knife, Pinch and Smooth. This supersedes

@@ -14,7 +14,7 @@
 }
 .test-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
 .sculpt-tests button {
@@ -63,7 +63,7 @@
     max-width: none;
   }
   .test-actions {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }
   .test-options {

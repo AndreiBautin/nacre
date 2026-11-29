@@ -1,7 +1,7 @@
 # NACRE
 
 Pick Slime, Clay or Ice and work with one material at a time. Pull it with
-Sculpt, slice it with Knife, gather ridges with Pinch, or soften bumps with Smooth.
+Sculpt, slice it with Knife, or soften bumps with Smooth.
 No login; each material autosaves independently in this browser. One Undo step
 restores a complete stroke.
 

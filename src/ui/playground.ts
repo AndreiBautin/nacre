@@ -12,7 +12,6 @@ import {
   createMaterialSculpture,
   type WorkspaceMaterial,
 } from '../core/material-workspaces';
-import type { SculptBrushKind } from '../core/sculpt-brush';
 import {
   readMaterialSculpture,
   saveMaterialSculpture,
@@ -41,13 +40,13 @@ import { runtime } from '../platform/runtime';
 import { createLogger } from '../platform/logger';
 import { environment, parseConfig } from '../platform/config';
 
-type EquippedTool = 'hand' | 'knife' | SculptBrushKind;
+type EquippedTool = 'hand' | 'knife' | 'smooth';
 
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing application mount.');
 const materialHints: Readonly<Record<string, string>> = {
   slime: 'Stretch · Slice · Rejoin',
-  clay: 'Shape \u00b7 Pinch \u00b7 Smooth',
+  clay: 'Shape \u00b7 Cut \u00b7 Smooth',
   ice: 'Carve \u00b7 Refine \u00b7 Polish',
 };
 root.innerHTML = `<main class="playground" aria-label="NACRE material playground">
@@ -55,7 +54,7 @@ root.innerHTML = `<main class="playground" aria-label="NACRE material playground
   <header class="playground-header"><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio" title="Back to portfolio"></a><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
-  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['hand', 'knife', 'pinch', 'smooth'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'hand'}">${{ hand: 'Sculpt', knife: 'Knife', pinch: 'Pinch', smooth: 'Smooth' }[tool]}</button>`).join('')}</div><div class="test-options"><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
+  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['hand', 'knife', 'smooth'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'hand'}">${{ hand: 'Sculpt', knife: 'Knife', smooth: 'Smooth' }[tool]}</button>`).join('')}</div><div class="test-options"><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
   <nav class="material-dock" aria-label="Materials">${playgroundScenes.map((scene, index) => `<button type="button" data-material="${scene.id}" title="${scene.name} (${index + 1})" aria-pressed="false"><span>${scene.name}</span><small>${materialHints[scene.id]}</small></button>`).join('')}</nav>
   <div class="playground-status" id="material-status" role="status">CONNECTING TO GPU</div>
   <a class="playground-help" href="./?studio=legacy">SCULPTURE ARCHIVE ↗</a>
@@ -183,9 +182,7 @@ function toolHint(): string {
     ? 'Drag to sculpt · Right-drag to orbit'
     : equipped === 'knife'
       ? 'Drag to slice'
-      : equipped === 'pinch'
-        ? 'Drag to pinch a ridge or point'
-        : 'Brush to soften bumps and blend the surface';
+      : 'Brush to soften bumps and blend the surface';
 }
 function runKnife(tool: Extract<SculptTool, { kind: 'knife' }>): void {
   if (!stageFailure.acceptSolverCommand()) return;
@@ -202,7 +199,7 @@ function runKnife(tool: Extract<SculptTool, { kind: 'knife' }>): void {
   testStatus.textContent = 'Keep sculpting, or Undo.';
 }
 function isBrush(): boolean {
-  return equipped === 'pinch' || equipped === 'smooth';
+  return equipped === 'smooth';
 }
 function markBrushChange(changed: boolean): void {
   if (!changed) return;
