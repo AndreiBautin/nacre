@@ -320,20 +320,18 @@ function cutKnife(
     if (massMinus === 0)
       for (const [, m] of crossings)
         nearMinus = Math.max(nearMinus, places[m]!.side);
-    const need = Math.min(
-      MAX_SHIFT * r,
-      Math.max(0, CLEAR * r - (nearPlus - nearMinus)),
-    );
-    // How far a whole side can travel along its direction before any of
-    // its particles would leave the room: the solver's own bounds. A side
-    // never moves further than that, so no piece is clamped out of shape,
-    // and a particle already past a bound is never pushed further past it.
-    const roomOf = (dir: 1 | -1, side: ReadonlySet<number>): number => {
+    // The clearance still wanted across the cut plane.
+    const need = Math.max(0, CLEAR * r - (nearPlus - nearMinus));
+    // How far a whole side can travel along `u` before any of its particles
+    // would leave the room: the solver's own bounds. A side never moves
+    // further than that, so no piece is clamped out of shape, and a
+    // particle already past a bound is never pushed further past it.
+    const roomOf = (u: Vec3, side: ReadonlySet<number>): number => {
       let room = Infinity;
       for (let i = 0; i < count; i++) {
         if (!side.has(piece[i]!)) continue;
         for (let axis = 0; axis < 3; axis++) {
-          const d = blade.plane[axis]! * dir;
+          const d = u[axis]!;
           if (Math.abs(d) < 1e-12) continue;
           const p = positions[i * 3 + axis]!;
           const lo = axis === 1 ? FLOOR + r * 0.7 : -WALL;
@@ -342,43 +340,100 @@ function cutKnife(
       }
       return Math.max(0, room);
     };
-    const roomPlus = massPlus === 0 ? 0 : roomOf(1, plus);
-    const roomMinus = massMinus === 0 ? 0 : roomOf(-1, minus);
-    // The lighter side travels further; a lone piece the whole way. What a
-    // side cannot take against a wall goes to the other side if it has room;
-    // if neither has, the gap is as wide as the room allows, never forced.
+    // Directions a side may travel to open the cut. The plane's own normal
+    // first; then, for a body pinned by the floor or a wall, its horizontal
+    // projection and the room axes along it. Each must open the cut
+    // (point at least a little across the plane) on the side it moves.
+    const n = blade.plane;
+    const flat = unit([n[0], 0, n[2]]);
+    const choices: Vec3[] = [n];
+    if (flat) choices.push(flat);
+    if (Math.abs(n[0]) > 1e-6) choices.push([Math.sign(n[0]), 0, 0]);
+    if (Math.abs(n[2]) > 1e-6) choices.push([0, 0, Math.sign(n[2])]);
+    const toward = (dir: 1 | -1): { u: Vec3; open: number }[] =>
+      choices
+        .map((c) => ({ u: scale(c, dir), open: dot(c, n) }))
+        .filter(({ open }) => open > 0.2);
     const total = massPlus + massMinus;
-    let shiftPlus = Math.min(
-      roomPlus,
-      massMinus === 0 ? need : (need * massMinus) / Math.max(1, total),
-    );
-    let shiftMinus = Math.min(
-      roomMinus,
-      massPlus === 0 ? need : (need * massPlus) / Math.max(1, total),
-    );
-    let left = need - shiftPlus - shiftMinus;
-    const morePlus = Math.min(Math.max(0, left), roomPlus - shiftPlus);
-    shiftPlus += morePlus;
-    left -= morePlus;
-    shiftMinus += Math.min(Math.max(0, left), roomMinus - shiftMinus);
+    // For a pair of directions: how far each side moves, and the clearance
+    // that buys. The lighter side takes the larger share, a pinned side's
+    // share goes to the other, total movement stays within MAX_SHIFT.
+    const plan = (
+      up: { u: Vec3; open: number } | undefined,
+      um: { u: Vec3; open: number } | undefined,
+    ) => {
+      const roomP = up ? roomOf(up.u, plus) : 0;
+      const roomM = um ? roomOf(um.u, minus) : 0;
+      const openP = up?.open ?? 1;
+      const openM = um?.open ?? 1;
+      let sp = up
+        ? Math.min(
+            roomP,
+            (massMinus === 0 ? need : (need * massMinus) / total) / openP,
+          )
+        : 0;
+      let sm = um
+        ? Math.min(
+            roomM,
+            (massPlus === 0 ? need : (need * massPlus) / total) / openM,
+          )
+        : 0;
+      let left = need - sp * openP - sm * openM;
+      if (up && left > 0) {
+        const more = Math.min(left / openP, roomP - sp);
+        sp += more;
+        left -= more * openP;
+      }
+      if (um && left > 0) sm += Math.min(left / openM, roomM - sm);
+      const budget = MAX_SHIFT * r;
+      if (sp + sm > budget) {
+        const k = budget / (sp + sm);
+        sp *= k;
+        sm *= k;
+      }
+      return {
+        up,
+        um,
+        sp,
+        sm,
+        roomP,
+        roomM,
+        gained: sp * openP + sm * openM,
+      };
+    };
+    const ups = massPlus === 0 ? [undefined] : toward(1);
+    const ums = massMinus === 0 ? [undefined] : toward(-1);
+    // The plan that opens the cut the most; ties keep the earlier, plainer
+    // direction (the plane normal first), and then the shorter movement.
+    let best = plan(ups[0], ums[0]);
+    for (const up of ups)
+      for (const um of ums) {
+        const next = plan(up, um);
+        if (
+          next.gained > best.gained + 1e-9 ||
+          (Math.abs(next.gained - best.gained) <= 1e-9 &&
+            next.sp + next.sm < best.sp + best.sm - 1e-9)
+        )
+          best = next;
+      }
     for (let i = 0; i < count; i++) {
       const id = piece[i]!;
-      const dir = plus.has(id) ? 1 : minus.has(id) ? -1 : 0;
-      if (dir === 0) continue;
-      const move = dir > 0 ? shiftPlus : shiftMinus;
+      const isPlus = plus.has(id);
+      if (!isPlus && !minus.has(id)) continue;
+      const way = isPlus ? best.up : best.um;
+      if (!way) continue;
+      const move = isPlus ? best.sp : best.sm;
       // A side pinned against the room is not given speed into the wall.
-      const free =
-        (dir > 0 ? roomPlus - shiftPlus : roomMinus - shiftMinus) > r;
+      const free = (isPlus ? best.roomP - best.sp : best.roomM - best.sm) > r;
       const k = i * 3;
       for (let axis = 0; axis < 3; axis++) {
-        positions[k + axis] =
-          positions[k + axis]! + blade.plane[axis]! * dir * move;
+        positions[k + axis] = positions[k + axis]! + way.u[axis]! * move;
         if (free)
           snapshot.velocities[k + axis] = Math.min(
             16,
             Math.max(
               -16,
-              snapshot.velocities[k + axis]! + blade.plane[axis]! * dir * speed,
+              snapshot.velocities[k + axis]! + way.u[axis]! * speed,
             ),
           );
       }

@@ -11,6 +11,8 @@ import {
   type SculptTool,
 } from '../src/core/sculpt-tools';
 import { createMaterialSculpture } from '../src/core/material-workspaces';
+import { cameraBasis } from '../src/core/camera';
+import { projectCutStroke } from '../src/core/cut-stroke';
 import type { Vec3 } from '../src/core/project';
 import { requestSculptTool } from '../src/platform/sculpt-service';
 import { handleSculptRequest } from '../src/server/worker';
@@ -981,5 +983,143 @@ describe('a full cut beside the walls and floor', () => {
     expect(gap).toBeCloseTo(step + 0.02, 9);
     expect(gap).toBeLessThan(s.radius * 4.5);
     inRoom(s);
+  });
+});
+
+describe('a full cut in the corner of floor and wall', () => {
+  /**
+   * Slime settled into a corner: on the floor, against the +z wall and the
+   * +x wall. A vertical screen cut there has a normal that drives one piece
+   * into the +x wall and the other into the +z wall: pinned both ways.
+   */
+  function cornered(): SculptSnapshot {
+    const s = createMaterialSculpture('slime');
+    let low = Infinity;
+    let back = -Infinity;
+    let right = -Infinity;
+    for (let i = 0; i < s.positions.length; i += 3) {
+      right = Math.max(right, s.positions[i]!);
+      low = Math.min(low, s.positions[i + 1]!);
+      back = Math.max(back, s.positions[i + 2]!);
+    }
+    for (let i = 0; i < s.positions.length; i += 3) {
+      s.positions[i] = s.positions[i]! + (2.55 - 0.005 - right);
+      s.positions[i + 1] = s.positions[i + 1]! + (-1.25 + s.radius * 0.7 - low);
+      s.positions[i + 2] = s.positions[i + 2]! + (2.55 - 0.005 - back);
+    }
+    return s;
+  }
+  const camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
+  const view = { left: 0, top: 0, width: 1540, height: 860 };
+
+  /** How far a group can travel along u before a member leaves the room. */
+  const room = (
+    s: SculptSnapshot,
+    group: readonly number[],
+    u: Vec3,
+  ): number => {
+    let best = Infinity;
+    for (const i of group)
+      for (let axis = 0; axis < 3; axis++) {
+        const d = u[axis]!;
+        if (Math.abs(d) < 1e-12) continue;
+        const p = s.positions[i * 3 + axis]!;
+        const lo = axis === 1 ? -1.25 + s.radius * 0.7 : -2.55;
+        best = Math.min(best, d > 0 ? (2.55 - p) / d : (lo - p) / d);
+      }
+    return Math.max(0, best);
+  };
+
+  it('parts the slime as two rigid pieces where the exact normal is pinned both ways', () => {
+    const s = cornered();
+    const start = s.positions.slice();
+    // Down through where the body's centre is drawn, the whole view height.
+    const { eye, forward, right, up } = cameraBasis(camera);
+    const [cx, cy, cz] = centreOf(s, body(s));
+    const rel: Vec3 = [cx - eye[0], cy - eye[1], cz - eye[2]];
+    const ahead =
+      rel[0] * forward[0] + rel[1] * forward[1] + rel[2] * forward[2];
+    const sx =
+      ((rel[0] * right[0] + rel[1] * right[1] + rel[2] * right[2]) /
+        (ahead * 0.4142 * (view.width / view.height)) +
+        1) *
+      (view.width / 2);
+    const tool = projectCutStroke(
+      s,
+      camera,
+      view,
+      { x: sx, y: 10 },
+      { x: sx, y: 850 },
+    );
+    void up;
+    expect(tool?.kind).toBe('knife');
+    const knife = tool as Extract<SculptTool, { kind: 'knife' }>;
+    // The exact cut normal, as sculpt-tools builds it: not horizontal.
+    const view3 = knife.normal;
+    const stroke: Vec3 = [
+      knife.to[0] - knife.from[0],
+      knife.to[1] - knife.from[1],
+      knife.to[2] - knife.from[2],
+    ];
+    const along =
+      stroke[0] * view3[0] + stroke[1] * view3[1] + stroke[2] * view3[2];
+    const across: Vec3 = [
+      stroke[0] - view3[0] * along,
+      stroke[1] - view3[1] * along,
+      stroke[2] - view3[2] * along,
+    ];
+    const c: Vec3 = [
+      across[1] * view3[2] - across[2] * view3[1],
+      across[2] * view3[0] - across[0] * view3[2],
+      across[0] * view3[1] - across[1] * view3[0],
+    ];
+    const len = Math.hypot(...c);
+    const n: Vec3 = [c[0] / len, c[1] / len, c[2] / len];
+    // Horizontal for a vertical screen stroke, but oblique to both walls.
+    expect(Math.abs(n[0])).toBeGreaterThan(0.2);
+    expect(Math.abs(n[2])).toBeGreaterThan(0.1);
+    applySculptTool(s, knife, 'hard');
+    const pieces = piecesIn(s);
+    const sizes = new Map<number, number>();
+    for (const id of pieces) sizes.set(id, (sizes.get(id) ?? 0) + 1);
+    const [a, b] = [...sizes].sort((x, y) => y[1] - x[1]);
+    expect(b![1]).toBeGreaterThan(s.materials.length * 0.15);
+    const groups = [a![0], b![0]].map((id) =>
+      pieces.flatMap((p, i) => (p === id ? [i] : [])),
+    );
+    // Along the exact normal, from where they started, both pieces were
+    // pinned: together they could not have opened the clearance.
+    const before = { ...s, positions: start };
+    const sideOf = (i: number): number =>
+      (start[i * 3]! - knife.from[0]) * n[0] +
+      (start[i * 3 + 1]! - knife.from[1]) * n[1] +
+      (start[i * 3 + 2]! - knife.from[2]) * n[2];
+    const [pos, neg] =
+      sideOf(groups[0]![0]!) >= 0
+        ? [groups[0]!, groups[1]!]
+        : [groups[1]!, groups[0]!];
+    const pinned =
+      room(before, pos, n) + room(before, neg, [-n[0], -n[1], -n[2]]);
+    expect(pinned).toBeLessThan(s.radius * 4.5);
+    // Each piece moved as one rigid whole, inside the room.
+    for (const group of groups) {
+      const first = group[0]!;
+      for (const i of group)
+        for (let axis = 0; axis < 3; axis++)
+          expect(s.positions[i * 3 + axis]! - start[i * 3 + axis]!).toBeCloseTo(
+            s.positions[first * 3 + axis]! - start[first * 3 + axis]!,
+            9,
+          );
+    }
+    for (let i = 0; i < s.positions.length; i += 3) {
+      expect(Math.abs(s.positions[i]!)).toBeLessThanOrEqual(2.55 + 1e-9);
+      expect(Math.abs(s.positions[i + 2]!)).toBeLessThanOrEqual(2.55 + 1e-9);
+      expect(s.positions[i + 1]!).toBeGreaterThanOrEqual(
+        -1.25 + s.radius * 0.7 - 1e-9,
+      );
+    }
+    // And they now stand clearly apart.
+    expect(nearest(s, groups[0]!, groups[1]!)).toBeGreaterThan(s.radius * 4.5);
+    expect(parseSculpture(s)).toBeDefined();
   });
 });
