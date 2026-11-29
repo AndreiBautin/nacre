@@ -103,12 +103,17 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
   /**
    * Where each touched bond lies in the cut, 0 to 1: how far along the
    * stroke, then how deep into the body from the viewer. The blade reaches
-   * a bond when the pass has run `reach / sweep` seconds.
+   * a bond once it has been in contact for `reach / sweep` seconds.
    */
   const reach = new Float32Array(bondCount);
+  /**
+   * How long each bond has been in contact with the blade, counted only
+   * from the update that touched it. Time held before any contact, or
+   * before a later stroke reaches a bond, never counts toward it.
+   */
+  const age = new Float32Array(bondCount);
   /** Particles at either end of a touched bond: the cut's faces. */
   const face = new Uint8Array(count);
-  let elapsed = 0;
   let accepting = baseline !== undefined;
   let cancelled = false;
   let lastStroke: Knife | undefined;
@@ -235,7 +240,6 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
       // Bonds: once the blade reaches a bond, its damage grows at the
       // material's pace; a bond at 1 opens, and while the pass runs, a bond
       // it opened stays open (no weld back).
-      elapsed += dt;
       let sum = 0;
       for (const b of cutBonds) {
         const k = b * 4;
@@ -246,8 +250,9 @@ export function createKnifePass(snapshot: SculptSnapshot): KnifePass {
         )
           continue;
         const profile = profileOf(baseline.materials[baseline.bonds[k]!]);
+        age[b] = age[b]! + dt;
         const arrived =
-          profile.sweep <= 0 || elapsed * profile.sweep >= reach[b]!;
+          profile.sweep <= 0 || age[b]! * profile.sweep >= reach[b]!;
         if (arrived) damage[b] = Math.min(1, damage[b]! + profile.sever * dt);
         sum += damage[b]!;
       }
