@@ -317,3 +317,107 @@ describe('a full slime cut stays two pieces', () => {
     expect(keptPieces[positiveMover]).toBe(keptPieces[positiveOther]);
   }, 20000);
 });
+
+/** Solver room: walls at ±2.55, floor clearance at -1.25 plus 0.7 radii. */
+const WALL = 2.55;
+const FLOOR = -1.25;
+
+/**
+ * Settled slime already rests on the floor. Slide it in +Z until the
+ * furthest particle sits on the positive wall. The cut is the playground
+ * stroke at 1920×1080, x = 770, y = 520 to 940.
+ */
+function againstFloorAndPositiveWall(state: SculptSnapshot): SculptSnapshot {
+  const next = clone(state);
+  let minY = Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < next.positions.length; i += 3) {
+    minY = Math.min(minY, next.positions[i + 1]!);
+    maxZ = Math.max(maxZ, next.positions[i + 2]!);
+  }
+  const dy = FLOOR + next.radius * 0.7 - minY;
+  const dz = WALL - maxZ;
+  for (let i = 0; i < next.positions.length; i += 3) {
+    next.positions[i + 1]! += dy;
+    next.positions[i + 2]! += dz;
+  }
+  return next;
+}
+
+function insideRoom(state: SculptSnapshot): boolean {
+  const floor = FLOOR + state.radius * 0.7;
+  for (let i = 0; i < state.positions.length; i += 3) {
+    if (Math.abs(state.positions[i]!) > WALL) return false;
+    if (Math.abs(state.positions[i + 2]!) > WALL) return false;
+    if (state.positions[i + 1]! < floor) return false;
+    if (state.positions[i + 1]! > WALL) return false;
+  }
+  return true;
+}
+
+describe('a through cut in the floor and positive-z corner', () => {
+  const cornerCamera: Camera = {
+    yaw: 0.35,
+    pitch: 0.23,
+    distance: 6.4,
+    targetY: -0.5,
+  };
+  const cornerView = { left: 0, top: 0, width: 1920, height: 1080 };
+  const cornerStroke = [
+    { x: 770, y: 520 },
+    { x: 770, y: 940 },
+  ] as const;
+  const settled = settle(createMaterialSculpture('slime'), 48);
+  const body = againstFloorAndPositiveWall(settled);
+  const tool = projectCutStroke(
+    body,
+    cornerCamera,
+    cornerView,
+    cornerStroke[0],
+    cornerStroke[1],
+  );
+
+  it('parts both pieces rigidly, with room to spare inside the walls', () => {
+    expect(tool?.kind).toBe('knife');
+    if (tool?.kind !== 'knife') return;
+    for (const end of [tool.from, tool.to, tool.normal]) {
+      for (const value of end) expect(Number.isFinite(value)).toBe(true);
+    }
+    for (const end of [tool.from, tool.to])
+      for (const value of end) {
+        expect(value).toBeGreaterThanOrEqual(-8);
+        expect(value).toBeLessThanOrEqual(8);
+      }
+    const opened = cutSculpture(body, tool);
+    expect(opened).toBeDefined();
+    if (!opened) return;
+    expect(opened.materials).toEqual(body.materials);
+    const label = pieces(opened);
+    const size = counts(label);
+    expect(size.one).toBeGreaterThan(body.materials.length * 0.3);
+    expect(size.two).toBeGreaterThan(body.materials.length * 0.3);
+    expect(joined(opened, label)).toBe(0);
+    for (const piece of [1, 2]) {
+      let origin = -1;
+      for (let i = 0; i < label.length; i++)
+        if (label[i] === piece) {
+          origin = i;
+          break;
+        }
+      const shift = [0, 1, 2].map(
+        (axis) =>
+          opened.positions[origin * 3 + axis]! -
+          body.positions[origin * 3 + axis]!,
+      );
+      for (let i = 0; i < label.length; i++) {
+        if (label[i] !== piece) continue;
+        for (let axis = 0; axis < 3; axis++)
+          expect(
+            opened.positions[i * 3 + axis]! - body.positions[i * 3 + axis]!,
+          ).toBe(shift[axis]);
+      }
+    }
+    expect(insideRoom(opened)).toBe(true);
+    expect(gap(opened, label)).toBeGreaterThan(body.radius * 2.2);
+  }, 20000);
+});
