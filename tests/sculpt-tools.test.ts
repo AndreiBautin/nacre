@@ -10,6 +10,8 @@ import {
   parseSculptTool,
   type SculptTool,
 } from '../src/core/sculpt-tools';
+import { createMaterialSculpture } from '../src/core/material-workspaces';
+import type { Vec3 } from '../src/core/project';
 import { requestSculptTool } from '../src/platform/sculpt-service';
 import { handleSculptRequest } from '../src/server/worker';
 
@@ -56,13 +58,21 @@ describe('sculpt tools', () => {
         .filter((_, index) => index % 4 === 3)
         .filter((flag) => flag === 0),
     ).toHaveLength(1);
-    // The faces part locally; far along the row nothing moves.
+    // The cut disconnects the row: each half moves apart as a rigid whole,
+    // so spacing inside a half is kept exactly and the halves stand clear.
     const start = row().positions;
     expect(sculpture.positions[15 * 3]!).toBeLessThan(start[15 * 3]!);
     expect(sculpture.positions[16 * 3]!).toBeGreaterThan(start[16 * 3]!);
-    for (const far of [0, 5, 26, 31])
-      expect(sculpture.positions.slice(far * 3, far * 3 + 3)).toEqual(
-        start.slice(far * 3, far * 3 + 3),
+    const shift = (i: number): number =>
+      sculpture.positions[i * 3]! - start[i * 3]!;
+    for (const i of [0, 5, 15]) expect(shift(i)).toBeCloseTo(shift(0), 12);
+    for (const i of [16, 26, 31]) expect(shift(i)).toBeCloseTo(shift(31), 12);
+    expect(
+      sculpture.positions[16 * 3]! - sculpture.positions[15 * 3]!,
+    ).toBeGreaterThanOrEqual(sculpture.radius * 4.5 - 1e-9);
+    for (const i of [0, 31])
+      expect(sculpture.positions.slice(i * 3 + 1, i * 3 + 3)).toEqual(
+        start.slice(i * 3 + 1, i * 3 + 3),
       );
     expect(sculpture.materials).toEqual(row().materials);
     expect(sculpture.positions).toHaveLength(start.length);
@@ -632,5 +642,223 @@ describe('frost over many ice particles', () => {
     expect(ice.bonds.length).toBeGreaterThan(before);
     // parseSculpture refuses a pair stored (higher, lower): it must accept this.
     expect(parseSculpture(ice)).toBeDefined();
+  });
+});
+
+/** Which bond-connected piece each particle is in, by intact bonds. */
+function piecesIn(s: SculptSnapshot): number[] {
+  const parent = s.materials.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) i = parent[i] = parent[parent[i]!]!;
+    return i;
+  };
+  for (let k = 0; k < s.bonds.length; k += 4)
+    if (s.bonds[k + 3] === 1) {
+      const a = find(s.bonds[k]!);
+      const b = find(s.bonds[k + 1]!);
+      if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+    }
+  return parent.map((_, i) => find(i));
+}
+
+/** The particles of the largest piece. */
+function body(s: SculptSnapshot): number[] {
+  const pieces = piecesIn(s);
+  const sizes = new Map<number, number>();
+  for (const id of pieces) sizes.set(id, (sizes.get(id) ?? 0) + 1);
+  const biggest = [...sizes].sort((a, b) => b[1] - a[1])[0]![0];
+  return pieces.flatMap((id, i) => (id === biggest ? [i] : []));
+}
+
+/** The nearest pair with one particle from each group. */
+function nearest(
+  s: SculptSnapshot,
+  a: readonly number[],
+  b: readonly number[],
+): number {
+  const p = s.positions;
+  let best = Infinity;
+  for (const i of a)
+    for (const j of b)
+      best = Math.min(
+        best,
+        Math.hypot(
+          p[i * 3]! - p[j * 3]!,
+          p[i * 3 + 1]! - p[j * 3 + 1]!,
+          p[i * 3 + 2]! - p[j * 3 + 2]!,
+        ),
+      );
+  return best;
+}
+
+/** The centre of a group's bounds. */
+function centreOf(s: SculptSnapshot, group: readonly number[]): Vec3 {
+  const lo: Vec3 = [Infinity, Infinity, Infinity];
+  const hi: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const i of group)
+    for (let axis = 0; axis < 3; axis++) {
+      lo[axis] = Math.min(lo[axis]!, s.positions[i * 3 + axis]!);
+      hi[axis] = Math.max(hi[axis]!, s.positions[i * 3 + axis]!);
+    }
+  return [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+}
+
+/** A screen-height stroke straight down through x = `x`, seen from the front. */
+const fullStroke = (x: number): Extract<SculptTool, { kind: 'knife' }> => ({
+  kind: 'knife',
+  from: [x, -3, 0],
+  to: [x, 3, 0],
+  normal: [0, 0, 1],
+  radius: 0.3,
+});
+
+describe('a full knife pass through slime', () => {
+  const slime = (): SculptSnapshot => createMaterialSculpture('slime');
+
+  it('cuts the body in two pieces that stand clearly apart', () => {
+    const s = slime();
+    const whole = body(s);
+    const [x] = centreOf(s, whole);
+    const thermal = [s.temperatures.slice(), s.fired.slice()];
+    applySculptTool(s, fullStroke(x), 'hard');
+    const pieces = piecesIn(s);
+    const left = whole.filter((i) => pieces[i] === pieces[whole[0]!]);
+    const parts = new Set(whole.map((i) => pieces[i]));
+    // The one body is now separate pieces, each a real share of the slime.
+    expect(parts.size).toBeGreaterThanOrEqual(2);
+    const sizes = [...parts].map(
+      (id) => whole.filter((i) => pieces[i] === id).length,
+    );
+    sizes.sort((a, b) => b - a);
+    expect(sizes[1]!).toBeGreaterThan(whole.length * 0.2);
+    // No bond joins the two largest, and they are apart by the clearance.
+    const [first, second] = [...parts]
+      .map((id) => whole.filter((i) => pieces[i] === id))
+      .sort((a, b) => b.length - a.length);
+    expect(nearest(s, first!, second!)).toBeGreaterThan(s.radius * 4.4);
+    expect(left.length).toBeGreaterThan(0);
+    expect(s.materials.every((m) => m === 0)).toBe(true);
+    expect([s.temperatures, s.fired]).toEqual(thermal);
+    expect(parseSculpture(s)).toBeDefined();
+  });
+
+  it('keeps each piece whole and rigid: its own bonds and shape unchanged', () => {
+    const s = slime();
+    const start = s.positions.slice();
+    const [x] = centreOf(s, body(s));
+    applySculptTool(s, fullStroke(x), 'hard');
+    const pieces = piecesIn(s);
+    // Within a piece every particle moved by the same amount.
+    const moved = new Map<number, Vec3>();
+    for (let i = 0; i < s.materials.length; i++) {
+      const d: Vec3 = [
+        s.positions[i * 3]! - start[i * 3]!,
+        s.positions[i * 3 + 1]! - start[i * 3 + 1]!,
+        s.positions[i * 3 + 2]! - start[i * 3 + 2]!,
+      ];
+      const first = moved.get(pieces[i]!);
+      if (!first) moved.set(pieces[i]!, d);
+      else
+        for (let axis = 0; axis < 3; axis++)
+          expect(d[axis]).toBeCloseTo(first[axis]!, 9);
+    }
+  });
+
+  it('stays in two pieces under the solver', () => {
+    const s = slime();
+    const whole = body(s);
+    const [x] = centreOf(s, whole);
+    applySculptTool(s, fullStroke(x), 'hard');
+    const pieces = piecesIn(s);
+    const groups = [...new Set(whole.map((i) => pieces[i]))]
+      .map((id) => whole.filter((i) => pieces[i] === id))
+      .sort((a, b) => b.length - a.length);
+    const solver = new PhysicalSculpture(s);
+    for (let t = 0; t < 90; t++) solver.step(1 / 60);
+    const after = solver.state;
+    // No bond has re-joined the halves, and they have not flowed together.
+    const label = new Map<number, number>();
+    groups[0]!.forEach((i) => label.set(i, 0));
+    groups[1]!.forEach((i) => label.set(i, 1));
+    for (let k = 0; k < after.bonds.length; k += 4) {
+      if (after.bonds[k + 3] !== 1) continue;
+      const a = label.get(after.bonds[k]!);
+      const b = label.get(after.bonds[k + 1]!);
+      if (a !== undefined && b !== undefined) expect(a).toBe(b);
+    }
+    expect(nearest(after, groups[0]!, groups[1]!)).toBeGreaterThan(
+      after.radius * 1.76,
+    );
+  });
+
+  it('cuts a saved slime that has been moved, and leaves an unrelated fragment alone', () => {
+    const base = slime();
+    const count = base.materials.length;
+    const shift: Vec3 = [0.45, 0.2, -0.6];
+    const positions = base.positions.map((v, i) => v + shift[i % 3]!);
+    positions.push(-2.3, 1.8, 1.2, -2.22, 1.8, 1.2);
+    const s = parseSculpture({
+      ...base,
+      positions,
+      velocities: [...base.velocities, 0, 0, 0, 0, 0, 0],
+      materials: [...base.materials, 1, 1],
+      temperatures: [...base.temperatures, 0.4, 0.4],
+      fired: [...base.fired, 0, 0],
+      bonds: [...base.bonds, count, count + 1, 0.08, 1],
+    })!;
+    const fragment = s.positions.slice(count * 3);
+    const whole = body(s);
+    const [x] = centreOf(s, whole);
+    applySculptTool(s, fullStroke(x), 'hard');
+    const pieces = piecesIn(s);
+    expect(new Set(whole.map((i) => pieces[i])).size).toBeGreaterThanOrEqual(2);
+    expect(s.positions.slice(count * 3)).toEqual(fragment);
+    expect(s.bonds[s.bonds.length - 1]).toBe(1);
+    expect(s.materials.slice(count)).toEqual([1, 1]);
+  });
+
+  it('parts an already broken but touching slime into its pieces', () => {
+    const s = slime();
+    const whole = body(s);
+    const [x] = centreOf(s, whole);
+    // Opened earlier but never parted: the halves still touch.
+    for (let k = 0; k < s.bonds.length; k += 4) {
+      const a = s.positions[s.bonds[k]! * 3]! - x;
+      const b = s.positions[s.bonds[k + 1]! * 3]! - x;
+      if (a >= 0 !== b >= 0) s.bonds[k + 3] = 0;
+    }
+    const halves = [
+      whole.filter((i) => s.positions[i * 3]! >= x),
+      whole.filter((i) => s.positions[i * 3]! < x),
+    ];
+    expect(nearest(s, halves[0]!, halves[1]!)).toBeLessThan(s.radius * 1.76);
+    applySculptTool(s, fullStroke(x), 'hard');
+    expect(nearest(s, halves[0]!, halves[1]!)).toBeGreaterThan(s.radius * 4.4);
+  });
+
+  it('a stroke through only the top of the body leaves a groove, not two pieces', () => {
+    const s = slime();
+    const whole = body(s);
+    const [x, y] = centreOf(s, whole);
+    const start = s.positions.slice();
+    let top = -Infinity;
+    for (const i of whole) top = Math.max(top, s.positions[i * 3 + 1]!);
+    const groove: Extract<SculptTool, { kind: 'knife' }> = {
+      ...fullStroke(x),
+      from: [x, top - (top - y) * 0.5, 0],
+      to: [x, top + 1, 0],
+    };
+    applySculptTool(s, groove, 'hard');
+    // Still one body, and everything well below the stroke is where it was.
+    const pieces = piecesIn(s);
+    const ids = new Set(whole.map((i) => pieces[i]));
+    expect(ids.size).toBe(1);
+    expect(s.positions).not.toEqual(start);
+    const low = groove.from[1] - 0.3 - s.radius * 5;
+    for (const i of whole)
+      if (start[i * 3 + 1]! < low)
+        expect(s.positions.slice(i * 3, i * 3 + 3)).toEqual(
+          start.slice(i * 3, i * 3 + 3),
+        );
   });
 });

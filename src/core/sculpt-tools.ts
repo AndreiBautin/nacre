@@ -140,20 +140,56 @@ const placeOf = (
 };
 
 /**
- * A knife opens the bonds its blade plane crosses inside the stroke and its
- * radius, then parts the two faces it made. The stroke is extruded along
- * the view by a bounded room depth, so a drag cuts a settled body behind
- * the cursor instead of a band as thick as the radius. Breaking bonds
- * alone was not a cut: the soft solver welds touching clay back within a
- * few frames (contacts join soft surfaces closer than 1.76 particle
- * radii), and the density field never showed a gap. So every particle
- * near the plane and over the cut is moved off it, each to its own side,
- * until the faces stand a little more than that welding distance apart,
- * with a short falloff so neighbouring bonds shear rather than snap, and
- * given a small separating velocity. Matter that touches across the same
- * slab with no intact bond still parts; an empty miss or an already wide
- * gap does not. No particle is added or removed, and no material changes.
+ * A knife pass: every intact bond the blade plane crosses inside the swept
+ * stroke is opened, and soft matter that already meets across it with no
+ * bond counts as crossed too. Then the result is read as topology, not as
+ * a band of particles:
+ *
+ * - Where the pass disconnected a body (the two sides of a crossing now
+ *   lie in different bond-connected pieces), the pieces are moved apart
+ *   as rigid wholes, the smaller further, until they stand `CLEAR` apart
+ *   across the plane, with a small separating velocity. Their internal
+ *   shape, bonds, matter and temperatures are unchanged; nothing else in
+ *   the scene moves.
+ * - Where the body is still joined around the stroke (a short or partial
+ *   stroke), only a local groove is opened: particles over the cut move
+ *   off the plane, the faces ending a little more than the solver's weld
+ *   distance apart, fading so neighbouring bonds shear rather than snap.
+ *
+ * A particle exactly on the plane counts as the positive side, always, so
+ * a bond through it is crossed and the two faces part. No particle is
+ * added or removed, no material changes, and a miss changes nothing.
  */
+
+/** Pieces of a through-cut end this far apart across the plane, in particle radii. */
+const CLEAR = 4.5;
+/** However wrapped a piece is, it is never moved further than this, in radii. */
+const MAX_SHIFT = 12;
+
+/** Union-find over particles, joined by intact bonds. */
+function piecesOf(snapshot: SculptSnapshot): Int32Array {
+  const parent = new Int32Array(snapshot.materials.length);
+  for (let i = 0; i < parent.length; i++) parent[i] = i;
+  const find = (i: number): number => {
+    let r = i;
+    while (parent[r] !== r) r = parent[r]!;
+    while (parent[i] !== r) {
+      const next = parent[i]!;
+      parent[i] = r;
+      i = next;
+    }
+    return r;
+  };
+  for (let k = 0; k < snapshot.bonds.length; k += 4) {
+    if (snapshot.bonds[k + 3] !== 1) continue;
+    const a = find(snapshot.bonds[k]!);
+    const b = find(snapshot.bonds[k + 1]!);
+    if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+  }
+  for (let i = 0; i < parent.length; i++) parent[i] = find(i);
+  return parent;
+}
+
 function cutKnife(
   snapshot: SculptSnapshot,
   tool: Extract<SculptTool, { kind: 'knife' }>,
@@ -162,126 +198,187 @@ function cutKnife(
   const blade = bladeOf(tool);
   if (!blade) return;
   const positions = snapshot.positions;
-  const over = (point: Vec3): boolean => {
-    const place = placeOf(point, tool.from, blade);
-    return (
-      place.along >= 0 &&
-      place.along <= 1 &&
-      place.lateral <= tool.radius &&
-      Math.abs(place.depth) <= SWEEP
-    );
-  };
-  let cut = 0;
+  const count = snapshot.materials.length;
+  const places = Array.from({ length: count }, (_, i) =>
+    placeOf(at(positions, i), tool.from, blade),
+  );
+  const sign = (i: number): 1 | -1 => (places[i]!.side >= 0 ? 1 : -1);
+  const swept = (place: {
+    along: number;
+    lateral: number;
+    depth: number;
+  }): boolean =>
+    place.along >= 0 &&
+    place.along <= 1 &&
+    place.lateral <= tool.radius &&
+    Math.abs(place.depth) <= SWEEP;
+  // Each crossing, as (particle on the positive side, particle on the negative).
+  const crossings: [number, number][] = [];
   for (let k = 0; k < snapshot.bonds.length; k += 4) {
     if (snapshot.bonds[k + 3] !== 1) continue;
-    const a = at(positions, snapshot.bonds[k]!);
-    const b = at(positions, snapshot.bonds[k + 1]!);
-    const sideA = dot(sub(a, tool.from), blade.plane);
-    const sideB = dot(sub(b, tool.from), blade.plane);
-    if (!(sideA * sideB < 0)) continue;
+    const ia = snapshot.bonds[k]!;
+    const ib = snapshot.bonds[k + 1]!;
+    if (sign(ia) === sign(ib)) continue;
+    const sideA = places[ia]!.side;
+    const sideB = places[ib]!.side;
     const t = sideA / (sideA - sideB);
+    const a = at(positions, ia);
+    const b = at(positions, ib);
     const hit: Vec3 = [
       a[0] + (b[0] - a[0]) * t,
       a[1] + (b[1] - a[1]) * t,
       a[2] + (b[2] - a[2]) * t,
     ];
-    if (!over(hit)) continue;
+    if (!swept(placeOf(hit, tool.from, blade))) continue;
     snapshot.bonds[k + 3] = 0;
-    cut += 1;
+    crossings.push(sign(ia) > 0 ? [ia, ib] : [ib, ia]);
   }
-  // No intact bond crossed. Part soft matter only when two particles in
-  // this slab actually meet across the cut. Sides alone are not contact:
-  // the nearest left and right faces may be units apart along the stroke.
+  // Soft matter meeting across the blade with no bond: an actual pair
+  // within weld distance, found through a grid over the swept particles.
   const weld = snapshot.radius * 1.76 + 1e-4;
+  const cells = new Map<string, number[]>();
+  const cellOf = (i: number): [number, number, number] => {
+    const k = i * 3;
+    return [
+      Math.floor(positions[k]! / weld),
+      Math.floor(positions[k + 1]! / weld),
+      Math.floor(positions[k + 2]! / weld),
+    ];
+  };
   const slab: number[] = [];
-  if (cut === 0) {
-    for (let i = 0; i < snapshot.materials.length; i++) {
-      const place = placeOf(at(positions, i), tool.from, blade);
-      if (
-        place.along < 0 ||
-        place.along > 1 ||
-        place.lateral > tool.radius ||
-        Math.abs(place.depth) > SWEEP
-      )
-        continue;
-      slab.push(i);
+  for (let i = 0; i < count; i++) {
+    if (!swept(places[i]!)) continue;
+    slab.push(i);
+    const c = cellOf(i);
+    const key = c.join(',');
+    const bucket = cells.get(key);
+    if (bucket) bucket.push(i);
+    else cells.set(key, [i]);
+  }
+  for (const i of slab) {
+    if (sign(i) < 0) continue;
+    const [cx, cy, cz] = cellOf(i);
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dz = -1; dz <= 1; dz++)
+          for (const j of cells.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
+            if (sign(j) > 0) continue;
+            if (length(sub(at(positions, i), at(positions, j))) > weld)
+              continue;
+            crossings.push([i, j]);
+          }
+  }
+  if (crossings.length === 0) return;
+  // What the pass did to each body it crossed.
+  const piece = piecesOf(snapshot);
+  const plus = new Set<number>();
+  const minus = new Set<number>();
+  const joined = new Set<number>();
+  for (const [p, m] of crossings) {
+    if (piece[p] === piece[m]) joined.add(piece[p]!);
+    else {
+      plus.add(piece[p]!);
+      minus.add(piece[m]!);
     }
-    let touching = false;
-    for (let a = 0; a < slab.length && !touching; a++) {
-      for (let b = a + 1; b < slab.length; b++) {
-        const left = placeOf(at(positions, slab[a]!), tool.from, blade).side;
-        const right = placeOf(at(positions, slab[b]!), tool.from, blade).side;
-        if (Math.min(left, right) > 0 || Math.max(left, right) < 0) continue;
-        if (
-          length(sub(at(positions, slab[a]!), at(positions, slab[b]!))) > weld
-        )
-          continue;
-        touching = true;
-        break;
+  }
+  // A piece on both sides of some crossing is still one body: groove it.
+  for (const id of [...plus]) {
+    if (minus.has(id) || joined.has(id)) {
+      plus.delete(id);
+      minus.delete(id);
+      joined.add(id);
+    }
+  }
+  for (const id of [...minus]) if (joined.has(id)) minus.delete(id);
+  const r = snapshot.radius;
+  const speed = 0.25 + strengthOf(preset) * 0.45;
+  const clampInto = (axis: number, value: number): number =>
+    Math.min(WALL, Math.max(axis === 1 ? FLOOR + r * 0.7 : -WALL, value));
+  if (plus.size > 0 || minus.size > 0) {
+    // How far apart the parted pieces stand across the plane now.
+    let nearPlus = Infinity;
+    let nearMinus = -Infinity;
+    let massPlus = 0;
+    let massMinus = 0;
+    for (let i = 0; i < count; i++) {
+      const id = piece[i]!;
+      if (plus.has(id)) {
+        nearPlus = Math.min(nearPlus, places[i]!.side);
+        massPlus += 1;
+      } else if (minus.has(id)) {
+        nearMinus = Math.max(nearMinus, places[i]!.side);
+        massMinus += 1;
       }
     }
-    if (!touching) return;
+    // One side may be a body still grooved; measure against its crossing faces.
+    if (massPlus === 0)
+      for (const [p] of crossings)
+        nearPlus = Math.min(nearPlus, places[p]!.side);
+    if (massMinus === 0)
+      for (const [, m] of crossings)
+        nearMinus = Math.max(nearMinus, places[m]!.side);
+    const need = Math.min(
+      MAX_SHIFT * r,
+      Math.max(0, CLEAR * r - (nearPlus - nearMinus)),
+    );
+    const total = massPlus + massMinus;
+    // The lighter piece travels further; a lone piece travels the whole way.
+    const shiftPlus =
+      massMinus === 0 ? need : (need * massMinus) / Math.max(1, total);
+    const shiftMinus =
+      massPlus === 0 ? need : (need * massPlus) / Math.max(1, total);
+    for (let i = 0; i < count; i++) {
+      const id = piece[i]!;
+      const dir = plus.has(id) ? 1 : minus.has(id) ? -1 : 0;
+      if (dir === 0) continue;
+      const move = dir > 0 ? shiftPlus : shiftMinus;
+      const k = i * 3;
+      for (let axis = 0; axis < 3; axis++) {
+        positions[k + axis] = clampInto(
+          axis,
+          positions[k + axis]! + blade.plane[axis]! * dir * move,
+        );
+        snapshot.velocities[k + axis] = Math.min(
+          16,
+          Math.max(
+            -16,
+            snapshot.velocities[k + axis]! + blade.plane[axis]! * dir * speed,
+          ),
+        );
+      }
+    }
   }
-  // Each face ends at least `half` from the plane: together a gap wider
-  // than the weld distance, bounded by the particle size, never the scene.
-  const r = snapshot.radius;
+  if (joined.size === 0) return;
+  // Still one body: open a local groove in it, as far as the stroke reaches.
   const half = r * 1.15;
   const band = r * 2.2;
-  // The shift fades to nothing `band + fade` from the plane.
   const fade = r * 2.5;
-  const speed = 0.25 + strengthOf(preset) * 0.45;
-  for (let i = 0; i < snapshot.materials.length; i++) {
-    const p = at(positions, i);
-    const place = placeOf(p, tool.from, blade);
-    const side = place.side;
-    const depth = Math.abs(side);
+  for (let i = 0; i < count; i++) {
+    if (!joined.has(piece[i]!)) continue;
+    const place = places[i]!;
+    const depth = Math.abs(place.side);
     if (depth >= band + fade) continue;
-    // Past the stroke, or outside the view sweep, nothing moves.
     if (Math.abs(place.depth) > SWEEP) continue;
     const inside = tool.radius - place.lateral;
     if (inside <= 0) continue;
     const reach = Math.min(1, inside / r);
-    // A particle sitting in the plane takes the opposite side from the
-    // neighbour it touches, so the pair actually parts.
-    let sign = side > 0 ? 1 : -1;
-    if (side === 0) {
-      sign = 1;
-      const here = p;
-      for (const other of slab) {
-        if (other === i) continue;
-        if (length(sub(here, at(positions, other))) > weld) continue;
-        const across = placeOf(at(positions, other), tool.from, blade).side;
-        if (across < 0) {
-          sign = 1;
-          break;
-        }
-        if (across > 0) {
-          sign = -1;
-          break;
-        }
-        sign = other < i ? 1 : -1;
-      }
-    }
     // A shift of `half` at the plane fading linearly to nothing at
-    // `band + fade`: every face particle ends at least `half` off the
-    // plane, and since the fade is gentler than one, particles keep their
-    // order across it, so neighbouring bonds shear rather than invert.
-    const shift = half * (1 - depth / (band + fade));
-    const move = Math.max(0, shift) * reach;
+    // `band + fade`: particles keep their order across it.
+    const move = Math.max(0, half * (1 - depth / (band + fade))) * reach;
     if (move <= 0) continue;
+    const dir = sign(i);
     const k = i * 3;
     for (let axis = 0; axis < 3; axis++) {
-      const lo = axis === 1 ? FLOOR + r * 0.7 : -WALL;
-      positions[k + axis] = Math.min(
-        WALL,
-        Math.max(lo, positions[k + axis]! + blade.plane[axis]! * sign * move),
+      positions[k + axis] = clampInto(
+        axis,
+        positions[k + axis]! + blade.plane[axis]! * dir * move,
       );
       snapshot.velocities[k + axis] = Math.min(
         16,
         Math.max(
           -16,
           snapshot.velocities[k + axis]! +
-            blade.plane[axis]! * sign * speed * (move / half),
+            blade.plane[axis]! * dir * speed * (move / half),
         ),
       );
     }
