@@ -162,7 +162,10 @@ const placeOf = (
  */
 
 /** Pieces of a through-cut end this far apart across the plane, in particle radii. */
-const CLEAR = 4.5;
+// A thin weld-sized opening still lets settling slime spread back into
+// contact and reconstruct as one volume. Leave room for both soft faces to
+// relax, while the room budget below keeps every whole-piece shift bounded.
+const CLEAR = 10;
 /** However wrapped a piece is, it is never moved further than this, in radii. */
 const MAX_SHIFT = 12;
 

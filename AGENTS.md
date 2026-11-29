@@ -44,3 +44,8 @@
 - Never put the knife behind a network wait or spell-flight delay. Local cuts use
   the same core rules as the retained server knife API, copy before changing,
   checkpoint only actual changes, and preserve per-material saves and Undo.
+
+- A complete through-cut must physically detach and visibly separate whole
+  pieces; opening a local groove alone is insufficient. Partial strokes remain
+  local. Preserve internal piece shape, matter, saves and Undo. Slime may rejoin
+  when the separated surfaces are deliberately brought back into contact.

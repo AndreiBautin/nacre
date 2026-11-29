@@ -1,5 +1,18 @@
 # Acceptance evidence
 
+## Full physical slime split
+
+The previous immediate cut produced a narrow groove. A new production-renderer
+regression reproduced the failure as one connected silhouette. The topology
+correction passes: two substantial reconstructed pieces, a clear gap and two
+pieces after 900 physics steps (15 seconds), including a settled oblique-view
+case. Domain tests check matter and temperature
+preservation, internal shape, partial strokes, unrelated fragments and settling.
+A later native check showed a narrow opening could close as soft faces spread;
+the final through-cut clearance targets ten radii, still limited by whole-piece
+room. This increases physical space rather than changing the renderer. Native
+acceptance and the exact final gate are recorded in the control receipt.
+
 ## Immediate local cutting
 
 The prior implementation displayed a cut only after a full snapshot made a

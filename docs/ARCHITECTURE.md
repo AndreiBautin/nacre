@@ -27,13 +27,29 @@ Simulation pauses during these requests; a copied checkpoint precedes adoption.
 `ui/sculpt-tool-view.ts` supplies projectile and confirmed impact feedback.
 Cutting keeps the normal mouse pointer with no overlay, stroke line, trail or
 knife model, even during a drag. Geometry and physics own the resulting
-press-to-release separation. The former GPU blade in
+press-to-release separation. `core/sculpt-tools.ts` severs bonds using a
+consistent side for particles exactly on the cutting plane, then labels intact
+bond components. A pass that disconnects a body separates the resulting pieces
+as whole shapes, targeting ten particle radii of clearance so soft surfaces can
+settle separately, using uniform translations limited by each side's available
+room. A pinned side gives its unused separation to the other side when possible;
+no per-particle clamping distorts a separated piece. A pass still joined around
+its ends opens only a local groove.
+An actual nearby pair, found with a spatial grid, is required to part touching
+unbonded matter; unrelated fragments stay where they are. This is a physical
+change to the particle snapshot, shared by local cuts and the stateless API.
+The former GPU blade in
 `platform/knife-renderer.ts` and `platform/knife-shader.ts` remains preserved and
 tested, but is no longer imported by the playground or allocated at runtime.
 The finite stroke is extruded parallel to the mean view, rather than fanned from
 the eye: its plane is perspective-correct, while its endpoint coverage at other
 depths is an approximation. It cuts directly occluded material in the bounded
 sweep too. This is a through-body cutting gesture, not a resolved blade mesh.
+Slime still welds on contact: gravity can drop a horizontally cut upper piece
+back onto the lower one, or spreading surfaces can meet again. There is no
+permanent separation flag; a through-cut detaches matter rather than changing
+its material rules. If both sides fill the room, clearance is limited by the
+available space instead of deforming pieces or moving them outside bounds.
 The existing API and mixed renderer remain for compatibility and regression tests.
 The older mixed-playground trace below describes that retained implementation.
 

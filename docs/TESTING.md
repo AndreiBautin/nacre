@@ -1,3 +1,19 @@
+`slime-split.test.ts` independently follows a settled, translated full-size slime
+through a screen-mapped cut and subsequent physics steps. It rejects a thin
+ribbon, early rejoining and surviving negative-side bonds through an on-plane
+particle, while preserving that particle's positive-side bond and local nicks.
+
+The full-slice test in `material-renderer.test.ts` uses the actual production
+volume renderer on native WebGPU. It starts with one substantial silhouette,
+requires two after a full slime cut with a clean 24-pixel central gap at
+512 by 384, then requires two again after 900 real solver steps (15 seconds). A second
+case settles the body for 600 steps first and cuts from the normal oblique
+interactive camera, then checks the rendered halves after another 900 steps. Captures under
+`artifacts/materials/slime-*-slice.png`, `slime-two-cut-pieces.png` and
+`slime-cut-after-playing.png` are generated locally. The test failed on the
+previous slit implementation with one connected silhouette. It does not replace
+native browser acceptance or assert a pixel-perfect golden image.
+
 `immediate-cut.test.ts` compares synchronous local cuts against the real server
 route, including copy ownership, misses and Undo safety. No network response is
 needed to display a knife cut. Timing observations are external diagnostic

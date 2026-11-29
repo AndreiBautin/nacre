@@ -11,10 +11,12 @@ Choose Sculpt, Knife, Fireball or Frost to equip a tool, without changing matter
 Keep the main controls dropdown-free; tools use the balanced `hard` preset.
 The latest visual correction supersedes the rendered blade: keep the normal
 mouse pointer with no cutting overlay or trace, including during a drag. The material is the focus; no knife model.
-Drag through the sculpture to cut along that stroke. Aim a
+A full drag through the sculpture detaches two physical pieces and parts them
+with a clear gap; shorter strokes remain local cuts. Slime can rejoin on contact. Aim a
 projectile at the material to heat or chill a bounded impact area. Right-drag and
 scroll remain camera controls. No canned drop/launch/crush buttons in the main UI.
-The existing same-origin stateless service applies real bond/thermal changes;
+Knife cuts apply shared bond rules locally on release. The existing same-origin
+stateless service retains the same cut rules and applies fire/frost thermal changes;
 visual impact feedback follows a successful response, and failures retain the art.
 
 ## Superseded mixed-material direction

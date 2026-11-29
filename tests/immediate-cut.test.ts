@@ -104,9 +104,23 @@ describe('a knife cut applied at once', () => {
     expect(original).toEqual(checkpoint);
   });
 
+  it('cutting again through the opened gap changes nothing', async () => {
+    const first = cutSculpture(createMaterialSculpture('slime'), through)!;
+    const saved = structuredClone(first);
+    expect(cutSculpture(first, through)).toBeUndefined();
+    expect(first).toEqual(saved);
+    expect(await route(first, through)).toEqual(saved);
+  });
+
   it('a follow-up cut on an already cut result still matches the backend', async () => {
     const first = cutSculpture(createMaterialSculpture('slime'), through)!;
-    const beside: Knife = { ...through, from: [0.4, -2, 0], to: [0.4, 2, 0] };
+    // Pick the middle of the moved right piece, not a fixed point that
+    // a complete split may have turned into empty space.
+    const right = first.positions.filter(
+      (x, index) => index % 3 === 0 && x > 0,
+    );
+    const x = (Math.min(...right) + Math.max(...right)) / 2;
+    const beside: Knife = { ...through, from: [x, -2, 0], to: [x, 2, 0] };
     const again = cutSculpture(first, beside);
     expect(again).toBeDefined();
     expect(again).toEqual(await route(first, beside));

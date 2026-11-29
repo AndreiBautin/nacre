@@ -3,6 +3,9 @@ import { create, globals } from 'webgpu';
 import { PNG } from 'pngjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { MaterialRenderer } from '../src/platform/material-renderer';
+import { createMaterialSculpture } from '../src/core/material-workspaces';
+import { cutSculpture } from '../src/core/immediate-cut';
+import { projectCutStroke } from '../src/core/cut-stroke';
 import { createSlime } from '../src/core/materials/slime';
 import { createClay } from '../src/core/materials/clay';
 import { createIce } from '../src/core/materials/ice';
@@ -364,3 +367,141 @@ test('the empty stage is the portfolio background on every playground path and a
   }
   expect(errors).toEqual([]);
 }, 60000);
+
+// A real topology cut also needs two separate reconstructed silhouettes. Merely
+// breaking bonds or drawing a dark groove can pass domain checks and still look
+// like one volume in the production Gaussian-density renderer.
+test('a full slime slice reconstructs two substantial separate pieces', async () => {
+  const view = { yaw: 0, pitch: 0, distance: 6.4, targetY: 0 };
+  const before = createMaterialSculpture('slime');
+  const original = new PhysicalSculpture(before);
+  const blank = await capture(
+    {
+      ...original.frame,
+      positions: new Float32Array([100, 100, 100]),
+      count: 1,
+    },
+    'split-background',
+    false,
+    true,
+    view,
+  );
+  const mask = (pixels: Uint8Array): Uint8Array => {
+    const result = new Uint8Array(512 * 384);
+    for (let i = 0; i < result.length; i++) {
+      const k = i * 4;
+      if (
+        Math.abs(pixels[k]! - blank[k]!) +
+          Math.abs(pixels[k + 1]! - blank[k + 1]!) +
+          Math.abs(pixels[k + 2]! - blank[k + 2]!) >
+        20
+      )
+        result[i] = 1;
+    }
+    return result;
+  };
+  const areas = (occupied: Uint8Array): number[] => {
+    const sizes: number[] = [];
+    for (let i = 0; i < occupied.length; i++) {
+      if (!occupied[i]) continue;
+      const queue = [i];
+      occupied[i] = 0;
+      for (let next = 0; next < queue.length; next++) {
+        const current = queue[next]!;
+        const x = current % 512;
+        for (const neighbor of [
+          x > 0 ? current - 1 : -1,
+          x < 511 ? current + 1 : -1,
+          current - 512,
+          current + 512,
+        ]) {
+          if (
+            neighbor < 0 ||
+            neighbor >= occupied.length ||
+            !occupied[neighbor]
+          )
+            continue;
+          occupied[neighbor] = 0;
+          queue.push(neighbor);
+        }
+      }
+      sizes.push(queue.length);
+    }
+    return sizes.filter((size) => size > 150).sort((a, b) => b - a);
+  };
+  const uncut = await capture(
+    original.frame,
+    'slime-before-full-slice',
+    false,
+    true,
+    view,
+  );
+  expect(areas(mask(uncut))).toHaveLength(1);
+  const cut = cutSculpture(before, {
+    kind: 'knife',
+    from: [0, -2.5, 0],
+    to: [0, 2.5, 0],
+    normal: [0, 0, 1],
+    radius: 0.3,
+  });
+  expect(cut).toBeDefined();
+  const model = new PhysicalSculpture(cut!);
+  const sliced = await capture(
+    model.frame,
+    'slime-two-cut-pieces',
+    false,
+    true,
+    view,
+  );
+  expect(areas(mask(sliced))).toHaveLength(2);
+  // A useful gap, not a one-pixel dark seam, passes through the silhouette.
+  const occupied = mask(sliced);
+  let bridgePixels = 0;
+  for (let y = 150; y < 235; y++)
+    for (let x = 244; x < 268; x++) bridgePixels += occupied[y * 512 + x]!;
+  expect(bridgePixels).toBe(0);
+  for (let step = 0; step < 900; step++) model.step(1 / 60);
+  const playing = await capture(
+    model.frame,
+    'slime-cut-after-playing',
+    false,
+    true,
+    { ...view, targetY: -1.2 },
+  );
+  expect(areas(mask(playing))).toHaveLength(2);
+  // The interactive view cuts an already settled body at an oblique angle.
+  // A straight-on fresh seed alone misses reconnecting silhouettes in play.
+  const settled = new PhysicalSculpture(createMaterialSculpture('slime'));
+  for (let step = 0; step < 600; step++) settled.step(1 / 60);
+  const oblique = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
+  const stroke = projectCutStroke(
+    settled.state,
+    oblique,
+    { left: 0, top: 0, width: 512, height: 384 },
+    { x: 267, y: 100 },
+    { x: 267, y: 350 },
+  );
+  expect(stroke?.kind).toBe('knife');
+  if (stroke?.kind !== 'knife') throw new Error('Expected full screen slice');
+  const separated = cutSculpture(settled.state, stroke);
+  expect(separated).toBeDefined();
+  const live = new PhysicalSculpture(separated!);
+  const justCut = await capture(
+    live.frame,
+    'slime-settled-oblique-cut',
+    false,
+    true,
+    oblique,
+  );
+  expect(areas(mask(justCut))).toHaveLength(2);
+  for (let step = 0; step < 900; step++) live.step(1 / 60);
+  const afterPlay = await capture(
+    live.frame,
+    'slime-settled-oblique-after-play',
+    false,
+    true,
+    oblique,
+  );
+  expect(areas(mask(afterPlay))).toHaveLength(2);
+  expect(errors).toEqual([]);
+}, 30000);
