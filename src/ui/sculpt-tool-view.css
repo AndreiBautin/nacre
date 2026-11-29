@@ -26,34 +26,20 @@
   will-change: transform;
 }
 
-/* The knife's tip is its origin: the SVG draws the blade down from (0, 0). */
+/* The knife's tip is its origin. The WebGPU blade canvas (160 x 210) draws
+   its tip at (80, 12), so it is offset by that much and turns about it. */
 .sculpt-tool-knife {
   width: 0;
   height: 0;
   transform-origin: 0 0;
 }
-.sculpt-tool-knife-art {
+.sculpt-tool-knife-canvas {
   position: absolute;
-  left: -14px;
-  top: -2px;
-  overflow: visible;
-  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 55%));
-  transition: filter 160ms ease;
-}
-.sculpt-tool-edge {
-  fill: none;
-  stroke: rgb(255 255 255 / 70%);
-  stroke-width: 0.6;
-}
-.sculpt-tool-bolster {
-  fill: #8d969d;
-}
-.sculpt-tool-rivet {
-  fill: #b8c0c6;
-}
-.sculpt-tool-cutting .sculpt-tool-knife-art {
-  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%))
-    drop-shadow(0 0 6px rgb(193 206 219 / 35%));
+  left: -80px;
+  top: -12px;
+  width: 160px;
+  height: 210px;
+  background: transparent;
 }
 
 .sculpt-tool-trail {
@@ -65,8 +51,8 @@
 }
 .sculpt-tool-trail polyline {
   fill: none;
-  stroke: rgb(210 222 232 / 38%);
-  stroke-width: 1.4;
+  stroke: rgb(178 196 184 / 22%);
+  stroke-width: 1;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -273,9 +259,6 @@
 .sculpt-tool-reduced .sculpt-tool-trail,
 .sculpt-tool-reduced .sculpt-tool-spark {
   display: none;
-}
-.sculpt-tool-reduced .sculpt-tool-knife-art {
-  transition: none;
 }
 .sculpt-tool-reduced .sculpt-tool-projectile.sculpt-tool-pending {
   opacity: 0.8;

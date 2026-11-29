@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
 import {
+  KNIFE_CANVAS,
+  KNIFE_TIP,
+  knifeTilt,
+  MAX_TILT,
   bladeAngle,
   extendTrail,
   flightMs,
@@ -55,4 +59,26 @@ test('a throw flies longer for farther, within bounds', () => {
   expect(flightMs({ x: 0, y: 0 }, { x: 0, y: 0 })).toBe(160);
   expect(flightMs({ x: 0, y: 0 }, { x: 300, y: 400 })).toBe(375);
   expect(flightMs({ x: 0, y: 0 }, { x: 5000, y: 0 })).toBe(520);
+});
+
+test('the blade rolls gently with a sideways sweep, within bounds, and settles flat', () => {
+  let tilt = 0;
+  for (let k = 0; k < 40; k += 1) tilt = knifeTilt(tilt, 200, false);
+  expect(tilt).toBeCloseTo(MAX_TILT, 4);
+  for (let k = 0; k < 40; k += 1) tilt = knifeTilt(tilt, -200, false);
+  expect(tilt).toBeCloseTo(-MAX_TILT, 4);
+  // One small move rolls only a little: no flicker from a jitter.
+  expect(Math.abs(knifeTilt(0, 4, false))).toBeLessThan(0.05);
+  // Still, it settles back towards flat.
+  let still = MAX_TILT;
+  for (let k = 0; k < 40; k += 1) still = knifeTilt(still, 0, false);
+  expect(Math.abs(still)).toBeLessThan(0.001);
+  // Reduced motion, or a broken delta, holds it flat.
+  expect(knifeTilt(0.4, 200, true)).toBe(0);
+  expect(knifeTilt(0.4, Number.NaN, false)).toBe(0);
+});
+
+test('the knife canvas keeps its tip where the pointer is', () => {
+  expect(KNIFE_CANVAS).toEqual({ width: 160, height: 210 });
+  expect(KNIFE_TIP).toEqual({ x: 80, y: 12 });
 });

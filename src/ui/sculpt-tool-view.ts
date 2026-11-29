@@ -1,10 +1,14 @@
 import './sculpt-tool-view.css';
+import { KnifeRenderer } from '../platform/knife-renderer';
 
 /**
  * The tool in the sculptor's hand, drawn over the canvas: a knife whose tip
  * is the pointer, or a fire or frost orb held beside it and thrown at what
  * it aims at. Presentation only — pointer-events none, no listeners on the
- * page, no timers. The playground calls in: `move` as the pointer moves,
+ * page, no timers. The knife is a small transparent WebGPU canvas drawn by
+ * platform/knife-renderer on the playground's own device (`connectKnife`),
+ * redrawn only when it moves or is equipped, never on a loop. The
+ * playground calls in: `move` as the pointer moves,
  * `launch` when a throw is sent, `impact` only once the backend has said
  * the throw landed, `cancel` when it did not. Everything moving is a CSS
  * animation on a fixed set of elements, so nothing outlives `dispose` and
@@ -21,6 +25,35 @@ export interface SculptToolView {
   impact(x: number, y: number): void;
   cancel(): void;
   dispose(): void;
+  /**
+   * Draw the knife with the playground's GPU device, once it is ready. A
+   * failure throws to the caller's own failure path. The device is
+   * borrowed: dispose() releases the knife's resources, never the device.
+   */
+  connectKnife(device: GPUDevice): void;
+}
+
+/** The knife canvas, in CSS pixels, and where its tip is drawn in it. */
+export const KNIFE_CANVAS = { width: 160, height: 210 } as const;
+export const KNIFE_TIP = { x: 80, y: 12 } as const;
+/** How far the blade may roll towards or away from the light, either way. */
+export const MAX_TILT = 0.65;
+
+/**
+ * The blade's roll after a move: a horizontal sweep turns its face
+ * towards the light, easing so a jitter does not flicker it, bounded both
+ * ways; with no sideways movement it settles back flat. Reduced motion
+ * holds it still.
+ */
+export function knifeTilt(
+  current: number,
+  dx: number,
+  reduced: boolean,
+): number {
+  if (reduced || !Number.isFinite(dx)) return 0;
+  const goal = Math.max(-MAX_TILT, Math.min(MAX_TILT, dx / 40));
+  const next = current + (goal - current) * 0.3;
+  return Math.max(-MAX_TILT, Math.min(MAX_TILT, next));
 }
 
 /** How many recent pointer positions the knife's trail keeps. */
@@ -92,88 +125,6 @@ const div = (className: string): HTMLDivElement => {
   return node;
 };
 
-/** The knife: a steel blade with its tip at (0, 0), a bolster and a dark handle. */
-function knifeGraphic(): SVGSVGElement {
-  const graphic = svg('svg', {
-    class: 'sculpt-tool-knife-art',
-    viewBox: '-14 -2 28 132',
-    width: '28',
-    height: '132',
-    'aria-hidden': 'true',
-  });
-  const defs = svg('defs', {});
-  const steel = svg('linearGradient', {
-    id: 'sculpt-tool-steel',
-    x1: '0',
-    y1: '0',
-    x2: '1',
-    y2: '0',
-  });
-  for (const [offset, colour] of [
-    ['0', '#5b646c'],
-    ['0.42', '#e9eef2'],
-    ['0.55', '#aeb8c0'],
-    ['1', '#4a535a'],
-  ] as const)
-    steel.append(svg('stop', { offset, 'stop-color': colour }));
-  const grip = svg('linearGradient', {
-    id: 'sculpt-tool-grip',
-    x1: '0',
-    y1: '0',
-    x2: '1',
-    y2: '0',
-  });
-  for (const [offset, colour] of [
-    ['0', '#15110e'],
-    ['0.5', '#3a2e25'],
-    ['1', '#120e0b'],
-  ] as const)
-    grip.append(svg('stop', { offset, 'stop-color': colour }));
-  defs.append(steel, grip);
-  graphic.append(
-    defs,
-    // Blade: the tip at the origin, an edge down one side, a spine down the other.
-    svg('path', {
-      class: 'sculpt-tool-blade',
-      d: 'M0 0 C 2.6 14, 6.4 34, 6.6 60 L -5.6 60 C -5.4 40, -3.6 18, 0 0 Z',
-      fill: 'url(#sculpt-tool-steel)',
-    }),
-    svg('path', {
-      class: 'sculpt-tool-edge',
-      d: 'M0 1.5 C 2.2 15, 5.6 34, 5.8 58',
-    }),
-    svg('rect', {
-      class: 'sculpt-tool-bolster',
-      x: '-7.4',
-      y: '59',
-      width: '15.2',
-      height: '6',
-      rx: '1.6',
-    }),
-    svg('rect', {
-      x: '-5.6',
-      y: '64',
-      width: '11.6',
-      height: '60',
-      rx: '4.4',
-      fill: 'url(#sculpt-tool-grip)',
-    }),
-    svg('circle', {
-      class: 'sculpt-tool-rivet',
-      cx: '0.2',
-      cy: '78',
-      r: '1.3',
-    }),
-    svg('circle', {
-      class: 'sculpt-tool-rivet',
-      cx: '0.2',
-      cy: '108',
-      r: '1.3',
-    }),
-  );
-  return graphic;
-}
-
 /**
  * Attach the overlay to `host` (the full-viewport `.playground`). x and y
  * everywhere are client CSS pixels; they are made relative to the host here.
@@ -191,7 +142,12 @@ export function createSculptToolView(
   trailArt.append(trailLine);
 
   const knife = div('sculpt-tool-knife');
-  knife.append(knifeGraphic());
+  const blade = document.createElement('canvas');
+  blade.className = 'sculpt-tool-knife-canvas';
+  blade.width = KNIFE_CANVAS.width;
+  blade.height = KNIFE_CANVAS.height;
+  knife.append(blade);
+  let renderer: KnifeRenderer | undefined;
 
   const aim = div('sculpt-tool-aim');
   const orb = div('sculpt-tool-orb');
@@ -207,6 +163,8 @@ export function createSculptToolView(
   let tool: EquippedTool = 'hand';
   let at: Point | undefined;
   let angle = REST_ANGLE;
+  let tilt = 0;
+  let cutting = false;
   let trail: readonly Point[] = [];
   let disposed = false;
 
@@ -244,6 +202,12 @@ export function createSculptToolView(
   };
   burst.addEventListener('animationend', finishBurst);
 
+  // The blade is drawn only when it is shown and something about it changed.
+  const drawKnife = (): void => {
+    if (renderer === undefined || knife.hidden) return;
+    renderer.draw(reducedMotion ? 0 : tilt, cutting);
+  };
+
   const show = (): void => {
     root.dataset.tool = tool;
     const visible = at !== undefined;
@@ -259,11 +223,14 @@ export function createSculptToolView(
       if (disposed || next === tool) return;
       tool = next;
       angle = REST_ANGLE;
+      tilt = 0;
+      cutting = false;
       clearTrail();
       // A throw in flight belongs to the tool that threw it.
       stopProjectile();
       stopBurst();
       show();
+      if (tool === 'knife') drawKnife();
     },
     move(x, y, active) {
       if (disposed || !finite(x, y)) return;
@@ -273,6 +240,12 @@ export function createSculptToolView(
       if (tool === 'knife') {
         if (before !== undefined) angle = bladeAngle(angle, before, p, active);
         if (!active) angle += (REST_ANGLE - angle) * 0.2;
+        tilt = knifeTilt(
+          tilt,
+          before === undefined ? 0 : p.x - before.x,
+          reducedMotion,
+        );
+        cutting = active;
         place(knife, p, ` rotate(${angle.toFixed(1)}deg)`);
         knife.classList.toggle('sculpt-tool-cutting', active);
         if (active && !reducedMotion) {
@@ -284,10 +257,12 @@ export function createSculptToolView(
         place(orb, heldOrb());
       }
       show();
+      if (tool === 'knife') drawKnife();
     },
     leave() {
       if (disposed) return;
       at = undefined;
+      cutting = false;
       clearTrail();
       knife.classList.remove('sculpt-tool-cutting');
       show();
@@ -337,13 +312,26 @@ export function createSculptToolView(
       stopProjectile();
       stopBurst();
       clearTrail();
+      cutting = false;
       knife.classList.remove('sculpt-tool-cutting');
+      // Hidden until the pointer moves again; the next move redraws it.
+      at = undefined;
+      show();
     },
     dispose() {
       if (disposed) return;
       disposed = true;
       burst.removeEventListener('animationend', finishBurst);
+      // The knife's own GPU resources go; the borrowed device stays.
+      renderer?.dispose();
+      renderer = undefined;
       root.remove();
+    },
+    connectKnife(device) {
+      if (disposed || renderer !== undefined) return;
+      // Throws to the caller, which owns the failure path.
+      renderer = KnifeRenderer.forCanvas(device, blade);
+      drawKnife();
     },
   };
 }
