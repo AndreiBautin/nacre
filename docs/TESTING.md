@@ -192,6 +192,13 @@ modifier on a stationary contact changes the next brush sample. Domain tests
 check the resulting local bulge/dent, falloff, unchanged remote matter, bounded
 positions and retained edits. Native browser checks are recorded separately.
 
+## Clay firmness
+
+Firmness checks compare actual settling and retained geometry, rather than
+asserting tuning constants. Deliberate molding, brush edits and cutting must
+remain functional; material identity, thermal state and valid bounds must be
+preserved. Numeric acceptance and native feel checks are recorded separately.
+
 ## Solid ice settling
 
 Drop tests compare actual cold-ice particle geometry before and after gravity

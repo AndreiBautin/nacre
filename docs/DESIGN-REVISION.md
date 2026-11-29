@@ -1,5 +1,12 @@
 # Current direction: NACRE
 
+## Latest correction: firmer clay
+
+Clay should have more body: hold its form while settling, then yield under
+deliberate sculpting or dragging. Keep it moldable and retain the shaped result,
+with no rubbery spring-back or rigid-ice lock. Preserve the approved knife,
+smoothing, Move default, independent saves and the other materials' behavior.
+
 ## Latest correction: solid ice landing
 
 Ice must fall and land as a solid instead of collapsing like the soft materials.

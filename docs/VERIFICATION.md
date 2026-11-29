@@ -1,5 +1,14 @@
 # Acceptance evidence
 
+## Clay firmness
+
+Before this correction the untouched 1247-particle Clay seed settled from a
+height span of 1.843 to 0.567 after 240 steps at 60 Hz. Acceptance must show more
+body at rest while deliberate molding, cutting and smoothing still work, and
+saved edits remain intact. The integrated gate, measured response and native
+acceptance for the exact published commit are recorded in the external control
+receipt after completion.
+
 ## Solid ice settling
 
 The pre-change 1247-particle ice seed fell from a height span of 1.843 to 0.298

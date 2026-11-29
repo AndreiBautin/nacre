@@ -41,6 +41,11 @@
   establish the current editable reference, not the original seed. Melted ice and
   the other materials retain their own behavior and existing save identities.
 
+- Unfired clay should hold its form more firmly at rest while remaining
+  moldable under deliberate work. Do not make it an ice-like rigid body or let
+  retained edits spring back. Keep brush, Move, knife and smoothing behavior,
+  save identities, and the established Slime and Ice responses intact.
+
 - The latest knife direction uses the normal mouse pointer, without a cutting line
   or trail, including during a drag. No custom cursor or knife model. Screen endpoints
   project through the actual sculpture bounds; cutting sweeps through its depth

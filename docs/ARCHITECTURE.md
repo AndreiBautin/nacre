@@ -20,6 +20,14 @@ reference, whereas the solver's internal frame update does not rebase it. Reload
 and Undo capture the supplied edited geometry rather than restoring a seed.
 The archived standalone `core/materials/ice.ts` engine remains preserved.
 
+Unfired, unfrozen clay uses its own bond firmness, plastic-yield threshold and
+viscous damping in `core/physical-sculpture.ts`. Ordinary settling should not
+continually remold it; a deliberate pull can yield and retain a new form.
+`core/sculpt-brush.ts` still commits brush edits directly to local geometry and
+rest lengths, while the knife keeps its existing progressive cut path. Clay
+uses the same gravity and snapshot/save format. The retained standalone
+`core/materials/clay.ts` and `soft-body.ts` implementations remain unchanged.
+
 A tool choice only equips. `core/cut-stroke.ts` projects the press and current
 pointer positions onto a camera-facing plane through the press-time sculpture
 bounds; the mean pointer-ray direction keeps the blade in the true perspective

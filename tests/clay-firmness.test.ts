@@ -13,9 +13,9 @@ const FLOOR = -1.25;
 const WALL = 2.55;
 const DT = 1 / 60;
 
-/** Four-by-four-by-four block. Material 0 slime, 1 clay, 2 ice. */
+/** Four-by-four-by-four block with face-diagonal shear support, like the workspace neighborhood. */
 function block(material: number, temperature = 0.4): SculptSnapshot {
-  const radius = 0.05;
+  const radius = 0.07;
   const spacing = 0.09;
   const edge = 4;
   const positions: number[] = [];
