@@ -1,3 +1,8 @@
+`immediate-cut.test.ts` compares synchronous local cuts against the real server
+route, including copy ownership, misses and Undo safety. No network response is
+needed to display a knife cut. Timing observations are external diagnostic
+evidence, not machine-dependent pass/fail thresholds in the test suite.
+
 `cut-gesture.test.ts` carries a screen drag through the real `/api/sculpt` route
 for Slime, Clay and Ice under a translated scene and rotated camera. It verifies
 bond opening, visible face separation, identity/thermal preservation, background

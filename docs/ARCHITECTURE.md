@@ -12,12 +12,18 @@ unfinished service requests before restoring the next material.
 A tool choice only equips. `core/cut-stroke.ts` projects the press and final
 release positions onto a camera-facing plane through the sculpture bounds; the
 mean pointer-ray direction keeps the blade in the true perspective slice plane.
-The backend extrudes that bounded stroke through the sculpture depth;
-projectiles ray-pick an actual particle, rejecting empty-space clicks. The bounded
-tool geometry travels through `platform/sculpt-service.ts` to `server/worker.ts`
-and `core/sculpt-tools.ts`, which modifies only intersecting bonds or an impact
-neighborhood. The response must retain the same particle count and identities.
-Simulation pauses during the request; a copied checkpoint precedes adoption.
+`core/immediate-cut.ts` copies the snapshot and applies the same bounded cutting
+rules in `core/sculpt-tools.ts` synchronously on release. A changed cut gets one
+pre-edit checkpoint and is adopted/persisted immediately; misses leave Undo
+untouched. Cutting never creates a pending request or waits for a network or
+spell animation. The retained server knife API uses the same rules; parity tests
+compare their complete output. Browser saves remain the durable source of truth.
+
+Fire/frost ray-pick an actual particle, rejecting empty-space clicks. Their
+bounded geometry travels through `platform/sculpt-service.ts` to
+`server/worker.ts` and `core/sculpt-tools.ts`, modifying a local impact
+neighborhood. Their response must retain particle count and identities.
+Simulation pauses during these requests; a copied checkpoint precedes adoption.
 `ui/sculpt-tool-view.ts` supplies projectile and confirmed impact feedback.
 Cutting keeps the normal mouse pointer with no overlay, stroke line, trail or
 knife model, even during a drag. Geometry and physics own the resulting

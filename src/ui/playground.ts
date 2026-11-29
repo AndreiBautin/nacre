@@ -7,6 +7,7 @@ import {
 import { requestSculptTool } from '../platform/sculpt-service';
 import type { SculptTool } from '../core/sculpt-tools';
 import { projectCutStroke } from '../core/cut-stroke';
+import { cutSculpture } from '../core/immediate-cut';
 import {
   createMaterialSculpture,
   type WorkspaceMaterial,
@@ -187,6 +188,21 @@ async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
   if (pending || !stageFailure.acceptSolverCommand()) return;
   engine.release();
   releaseCapture(pointers.discard());
+  // A cut changes browser-owned matter immediately using the same rules as the
+  // service. Its interaction must never wait for a network round trip.
+  if (tool.kind === 'knife') {
+    const result = cutSculpture(engine.state, tool);
+    toolView.cancel();
+    if (!result) {
+      testStatus.textContent =
+        'No material touched. Aim through the sculpture.';
+      return;
+    }
+    checkpoint();
+    replaceSculpture(result);
+    testStatus.textContent = 'Keep sculpting, or Undo.';
+    return;
+  }
   const controller = new AbortController();
   pending = controller;
   testButtons.forEach((button) => {
@@ -195,7 +211,7 @@ async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
   undoButton.disabled = true;
   testStatus.textContent = 'Applying…';
   const castStarted = performance.now();
-  if (tool.kind !== 'knife') toolView.launch(x, y);
+  toolView.launch(x, y);
   const timer = window.setTimeout(() => controller.abort(), 8000);
   try {
     const result = await requestSculptTool(
@@ -204,7 +220,7 @@ async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
       'hard',
       controller.signal,
     );
-    if (tool.kind !== 'knife' && !reduced.matches) {
+    if (!reduced.matches) {
       const remaining = 520 - (performance.now() - castStarted);
       if (remaining > 0)
         await new Promise<void>((resolve) =>
@@ -227,8 +243,7 @@ async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
     }
     checkpoint();
     replaceSculpture(result);
-    if (tool.kind !== 'knife') toolView.impact(x, y);
-    else toolView.cancel();
+    toolView.impact(x, y);
     if (toolCursor) toolView.move(toolCursor.x, toolCursor.y, false);
     testStatus.textContent = 'Keep sculpting, or Undo.';
   } catch {

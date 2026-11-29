@@ -1,5 +1,13 @@
 # Acceptance evidence
 
+## Immediate local cutting
+
+The prior implementation displayed a cut only after a full snapshot made a
+server round trip. Knife cuts now apply the same deterministic core rules
+synchronously on release, with independent copies and the existing Undo/save
+path. Fire/frost and the stateless knife API remain available on the backend.
+Native and live acceptance results are recorded in the external control receipt.
+
 ## Latest November 28 correction: no cutting trace
 
 The user rejected the drag line too. The cutting overlay and its SVG are removed

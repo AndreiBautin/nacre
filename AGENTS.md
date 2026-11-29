@@ -27,7 +27,8 @@
 - The November 28 single-material direction supersedes the mixed playground.
   Bottom tabs switch independent Slime/Clay/Ice saves and undo histories. Never
   overwrite another material or the older mixed-save key. Tools equip on selection;
-  actual canvas gestures send bounded localized impacts to the stateless backend.
+  knife gestures apply the shared core rules synchronously in the browser;
+  fire/frost gestures send bounded localized impacts to the stateless backend.
   Preserve the old API and archive formats. Reset affects only the active material.
 
 - Slime uses elastic particle physics while playing, including on startup. Pause holds its actual particles still. Other animated finishes use shading. Never auto-orbit the camera; frozen anchors stay exact. Keep legacy material indices stable.
@@ -39,3 +40,7 @@
   project through the actual sculpture bounds; cutting sweeps through its depth
   while remaining bounded along the stroke. Keep the former GPU blade modules
   and tests preserved outside the main UI import graph.
+
+- Never put the knife behind a network wait or spell-flight delay. Local cuts use
+  the same core rules as the retained server knife API, copy before changing,
+  checkpoint only actual changes, and preserve per-material saves and Undo.
