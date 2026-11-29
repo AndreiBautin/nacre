@@ -155,6 +155,20 @@ const CLAY_YIELD = 0.22;
 const CLAY_CREEP = 0.05;
 /** Viscous damping of moving clay, per second (velocity × e^(-k dt)). */
 const CLAY_DAMPING = 3;
+/**
+ * Clay is heavy against the hand. A Move grip pulls soft clay toward the
+ * cursor at a bounded rate, a fraction 1 - e^(-CLAY_GRIP dt) of the way per
+ * tick (slime and ice keep the fixed 0.55), so a flick moves it a little and
+ * a sustained drag carries it the whole way, with no delay before it starts.
+ * Only CLAY_CARRY of the hand's displacement becomes clay momentum, so clay
+ * is not thrown on after release. While held, its worked bonds yield readily
+ * (CLAY_WORK_YIELD, CLAY_WORK_CREEP), so the shape it is given stays rather
+ * than springing back.
+ */
+const CLAY_GRIP = 12;
+const CLAY_CARRY = 0.7;
+const CLAY_WORK_YIELD = 0.03;
+const CLAY_WORK_CREEP = 0.5;
 const softClay = (s: SculptSnapshot, i: number): boolean =>
   s.materials[i] === 1 && !brittle(s, i);
 function rigidity(s: SculptSnapshot, i: number): number {
@@ -282,6 +296,8 @@ export class PhysicalSculpture {
   private readonly before: Float64Array;
   private readonly grabbed: Float32Array;
   private readonly offsets: Float32Array;
+  /** This tick's grip displacement of soft clay, kept out of its velocity. */
+  private readonly handled: Float64Array;
   private grip = false;
   private readonly cells: Int32Array;
   private readonly next: Int32Array;
@@ -299,6 +315,7 @@ export class PhysicalSculpture {
     this.before = new Float64Array(count * 3);
     this.grabbed = new Float32Array(count);
     this.offsets = new Float32Array(count * 3);
+    this.handled = new Float64Array(count * 3);
     this.cellSize = Math.max(0.12, state.radius * 2);
     this.gridSide = Math.ceil(5.6 / this.cellSize) + 2;
     this.cells = new Int32Array(this.gridSide ** 3);
@@ -376,20 +393,27 @@ export class PhysicalSculpture {
           this.offsets[k + axis] = p[k + axis]! - input.point[axis]!;
       }
     }
+    const working = this.grip && input !== undefined && input.phase !== 'end';
+    const clayFollow = 1 - Math.exp(-CLAY_GRIP * dt);
     for (let tick = 0; tick < steps; tick++) {
       this.before.set(p);
+      this.handled.fill(0);
       const holding = this.ice.prepare();
       for (let i = 0; i < s.materials.length; i++) {
         const k = i * 3;
         v[k + 1] = clamp(v[k + 1]! - 9.81 * dt, -16, 16);
         for (let axis = 0; axis < 3; axis++)
           p[k + axis] = p[k + axis]! + v[k + axis]! * dt;
-        if (this.grip && input && input.phase !== 'end')
+        if (working && this.grabbed[i]! > 0) {
+          const clay = softClay(s, i);
+          const follow = clay ? clayFollow : 0.55;
           for (let axis = 0; axis < 3; axis++) {
             const target = input.point[axis]! + this.offsets[k + axis]!;
-            p[k + axis] =
-              p[k + axis]! + (target - p[k + axis]!) * this.grabbed[i]! * 0.55;
+            const shift = (target - p[k + axis]!) * this.grabbed[i]! * follow;
+            p[k + axis] = p[k + axis]! + shift;
+            if (clay) this.handled[k + axis] = shift * (1 - CLAY_CARRY);
           }
+        }
       }
       for (let pass = 0; pass < 3; pass++) {
         for (let k = 0; k < s.bonds.length; k += 4) {
@@ -413,8 +437,17 @@ export class PhysicalSculpture {
             s.bonds[k + 3] = 0;
             continue;
           }
-          if (softClay(s, a) && softClay(s, b) && strain > CLAY_YIELD)
-            s.bonds[k + 2] = clamp(rest + (d - rest) * CLAY_CREEP, 0.01, 1);
+          if (softClay(s, a) && softClay(s, b)) {
+            // Clay in the hand is being worked: it takes the new shape.
+            const worked =
+              working && (this.grabbed[a]! > 0 || this.grabbed[b]! > 0);
+            if (strain > (worked ? CLAY_WORK_YIELD : CLAY_YIELD))
+              s.bonds[k + 2] = clamp(
+                rest + (d - rest) * (worked ? CLAY_WORK_CREEP : CLAY_CREEP),
+                0.01,
+                1,
+              );
+          }
           if (d < 0.00001) continue;
           const correction = ((d - rest) / d) * rigid * 0.5;
           for (let axis = 0; axis < 3; axis++) {
@@ -442,7 +475,7 @@ export class PhysicalSculpture {
           const onFloor = p[i * 3 + 1]! < FLOOR + s.radius * 0.75;
           const base = onFloor ? 0.68 : 0.985;
           v[k] = clamp(
-            ((p[k]! - this.before[k]!) / dt) *
+            ((p[k]! - this.before[k]! - this.handled[k]!) / dt) *
               (drag === 1 ? base : base * drag),
             -16,
             16,
