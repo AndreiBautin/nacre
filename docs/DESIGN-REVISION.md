@@ -1,5 +1,14 @@
 # Current direction: NACRE
 
+## Latest direction: material resistance while cutting
+
+The user wants to feel a knife passing through material instead of an instant
+split. Apply real deformation and damage during the drag: stretchy parting in
+Slime, steady slicing through Clay, scoring followed by brittle fracture in Ice.
+Keep the normal pointer without any line, trail, knife model or dropdown. Move
+remains the default. No network delay or release-time teleport; one Undo retains
+the complete stroke, and switching workspaces preserves only edits already made.
+
 ## Latest direction: separate Move and Sculpt
 
 Move is the default tool and retains the former grab/pull behavior. Sculpt is a

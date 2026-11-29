@@ -44,6 +44,12 @@
 - Never put the knife behind a network wait or spell-flight delay. Local cuts use
   the same core rules as the retained server knife API, copy before changing,
   checkpoint only actual changes, and preserve per-material saves and Undo.
+- The latest knife feel is progressive during contact, not an instant release
+  cut. `progressive-knife.ts` plans from its owned baseline but applies only new
+  deltas to live physics. Slime stretches, clay yields, ice scores then fractures.
+  Do not restore frozen snapshots over solver motion or replay separation on
+  repeated samples. One Undo covers contact plus settling; cancelling drops
+  future work without reverting or completing unseen cuts in another workspace.
 
 - A complete through-cut must physically detach and visibly separate whole
   pieces; opening a local groove alone is insufficient. Partial strokes remain

@@ -2,8 +2,9 @@
 
 Pick Slime, Clay or Ice and work with one material at a time. Move is selected
 by default: drag to grab and reposition a patch. Sculpt builds the surface
-outward; hold Shift while brushing to press inward. Knife slices it and Smooth
-softens bumps. Sculpt reshapes existing material rather than adding particles.
+outward; hold Shift while brushing to press inward. Knife stretches through
+Slime, slices Clay steadily and scores Ice before it fractures. Smooth softens
+bumps. Sculpt reshapes existing material rather than adding particles.
 No login; each material autosaves independently in this browser. One Undo step
 restores a complete stroke.
 
@@ -12,7 +13,7 @@ Requires Node 24 and a current desktop browser with WebGPU. For development,
 `npm ci` then `npm run dev` uses the same pinned port. `npm run verify` is the gate.
 
 The browser edits real bounded particles and their bonds, with continuous local
-brushes and immediate through-cuts. Saves retain the resulting geometry and
+brushes and progressive through-cuts. Saves retain the resulting geometry and
 motion. Slime stretches and rejoins, clay yields, and ice retains a firmer response.
 The same-origin stateless backend retains validated knife and thermal-impact APIs
 for compatibility; it does not store your artwork.
@@ -20,7 +21,7 @@ for compatibility; it does not store your artwork.
 Tools equip without changing matter. Left-drag the material to work it, right-drag
 to orbit, and scroll to zoom. The normal mouse pointer stays visible. Bottom tabs
 restore each separately saved material. Pause holds gravity while still allowing
-explicit brush edits. No dropdowns, spell projectiles or canned test buttons.
+explicit brush edits and cuts. No dropdowns, spell projectiles or canned test buttons.
 Keys 1–3 select materials, P inspects particles, Space pauses and R resets with
 Undo available. Reduced motion starts paused; hidden tabs stop simulation/GPU work
 and end active gestures.

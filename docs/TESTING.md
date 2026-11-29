@@ -194,6 +194,13 @@ positions and retained edits. Native browser checks are recorded separately.
 
 ## Deliberately not tested
 
+Progressive knife tests check actual intermediate geometry, damage, bounded
+eventual separation and material differences. `knife-contact.test.ts` checks
+that edits occur before release, one Undo spans the settling tail, dense pointer
+events coalesce, misses create no checkpoint and cancellation cannot spill work
+into another material. Native visual acceptance remains separate: these tests
+do not establish the subjective feel of slicing or touch input.
+
 CSS layout and the playground's inline pointer handlers are checked through
 rendered interaction in Chrome. Entry tests inspect only critical boot markup
 and the return control's size contract, not computed layout. Shortcut and

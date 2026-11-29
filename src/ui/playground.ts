@@ -4,9 +4,9 @@ import {
   PhysicalSculpture,
   type SculptSnapshot,
 } from '../core/physical-sculpture';
-import type { SculptTool } from '../core/sculpt-tools';
 import { projectCutStroke } from '../core/cut-stroke';
-import { cutSculpture } from '../core/immediate-cut';
+import { createKnifePass } from '../core/progressive-knife';
+import { createKnifeContact } from './knife-contact';
 import { createPaintSave } from './paint-save';
 import {
   createMaterialSculpture,
@@ -104,7 +104,15 @@ const histories = new Map<WorkspaceMaterial, SculptHistory>();
 let undo = new SculptHistory();
 histories.set(material, undo);
 let equipped: EquippedTool = 'move';
-let toolStroke: { id: number; from: { x: number; y: number } } | undefined;
+let toolStroke:
+  | {
+      id: number;
+      from: { x: number; y: number };
+      projection: SculptSnapshot;
+      view: Camera;
+      viewport: { left: number; top: number; width: number; height: number };
+    }
+  | undefined;
 let brushSample: PointerSample | undefined;
 let lastSaved = 0;
 const testStatus = element('test-status');
@@ -113,6 +121,7 @@ const testButtons = [
   ...root.querySelectorAll<HTMLButtonElement>('[data-tool]'),
 ];
 function cancelTools(): void {
+  knifeContact.cancel();
   brushSample = undefined;
   const held = toolStroke?.id;
   toolStroke = undefined;
@@ -126,6 +135,21 @@ const cutSave = createPaintSave(
   (callback) => runtime.frame(callback),
   writeSculpture,
 );
+const knifeContact = createKnifeContact({
+  create: createKnifePass,
+  read: () => engine.state,
+  remember(snapshot) {
+    if (undo.remember(snapshot)) undoButton.disabled = false;
+  },
+  changed() {
+    engine.changed = true;
+    engine.sync();
+    needsDraw = true;
+    geometryDirty = true;
+    testStatus.textContent = 'Keep sculpting, or Undo.';
+  },
+  save: () => cutSave.request(),
+});
 function writeSculpture(): void {
   workspaces.set(material, engine.state);
   if (!saveMaterialSculpture(material, engine.state))
@@ -141,6 +165,7 @@ function checkpoint(): void {
   }
 }
 function adoptSculpture(snapshot: SculptSnapshot): void {
+  knifeContact.cancel();
   const held = toolStroke?.id;
   toolStroke = undefined;
   releaseCapture(held);
@@ -158,6 +183,7 @@ function replaceSculpture(snapshot: SculptSnapshot): void {
 undoButton.addEventListener('click', () => {
   if (!stageFailure.acceptSolverCommand()) return;
   finishBrush();
+  cancelTools();
   const previous = undo.restore();
   if (previous) {
     replaceSculpture(previous);
@@ -185,22 +211,23 @@ function toolHint(): string {
     : equipped === 'sculpt'
       ? 'Brush to build up \u00b7 Shift to press inward'
       : equipped === 'knife'
-        ? 'Drag to slice'
+        ? {
+            slime: 'Drag through to stretch and part',
+            clay: 'Drag steadily to slice through',
+            ice: 'Drag to score and fracture',
+          }[material]
         : 'Brush to soften bumps and blend the surface';
 }
-function runKnife(tool: Extract<SculptTool, { kind: 'knife' }>): void {
-  if (!stageFailure.acceptSolverCommand()) return;
-  engine.release();
-  releaseCapture(pointers.discard());
-  const result = cutSculpture(engine.state, tool);
-  if (!result) {
-    testStatus.textContent = 'No material touched. Aim through the sculpture.';
-    return;
-  }
-  checkpoint();
-  adoptSculpture(result);
-  cutSave.request();
-  testStatus.textContent = 'Keep sculpting, or Undo.';
+function aimKnife(point: { clientX: number; clientY: number }): void {
+  if (!toolStroke) return;
+  const tool = projectCutStroke(
+    toolStroke.projection,
+    toolStroke.view,
+    toolStroke.viewport,
+    toolStroke.from,
+    { x: point.clientX, y: point.clientY },
+  );
+  if (tool?.kind === 'knife') knifeContact.update(tool);
 }
 function isBrush(): boolean {
   return equipped === 'sculpt' || equipped === 'smooth';
@@ -400,9 +427,19 @@ canvas.addEventListener('pointerdown', (event) => {
     }
     if (equipped === 'knife') {
       engine.release();
+      const projection = knifeContact.begin();
+      if (!projection) return;
       toolStroke = {
         id: event.pointerId,
         from: { x: event.clientX, y: event.clientY },
+        projection,
+        view: { ...camera },
+        viewport: {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        },
       };
       canvas.setPointerCapture(event.pointerId);
       return;
@@ -429,6 +466,7 @@ canvas.addEventListener('pointermove', (event) => {
   if (!stageFailure.acceptSolverCommand()) return;
   if (toolStroke && event.pointerId !== toolStroke.id) return;
   if (toolStroke) {
+    aimKnife(event);
     return;
   }
   const kind = pointers.moveKind(event.pointerId);
@@ -472,22 +510,12 @@ window.addEventListener('keyup', sculptModifier);
 function release(event: PointerEvent): void {
   const stroke = toolStroke;
   if (stroke?.id === event.pointerId) {
-    const tool =
-      event.type === 'pointerup'
-        ? projectCutStroke(
-            engine.state,
-            camera,
-            canvas.getBoundingClientRect(),
-            stroke.from,
-            {
-              x: event.clientX,
-              y: event.clientY,
-            },
-          )
-        : undefined;
+    if (event.type === 'pointerup') {
+      aimKnife(event);
+      knifeContact.end();
+    } else knifeContact.cancel();
     toolStroke = undefined;
     releaseCapture(stroke.id);
-    if (tool?.kind === 'knife') runKnife(tool);
     return;
   }
   if (isBrush()) {
@@ -510,6 +538,7 @@ canvas.addEventListener('lostpointercapture', (event) => {
   }
   if (toolStroke?.id === event.pointerId) {
     toolStroke = undefined;
+    knifeContact.cancel();
   }
   releaseCapture(pointers.end(event.pointerId));
 });
@@ -533,6 +562,7 @@ canvas.addEventListener(
 );
 function resetMaterial(): void {
   if (!stageFailure.acceptSolverCommand()) return;
+  cancelTools();
   checkpoint();
   replaceSculpture(createMaterialSculpture(material));
   needsDraw = true;
@@ -559,6 +589,7 @@ canvas.addEventListener('pointerleave', () => {
 });
 window.addEventListener('blur', () => {
   finishBrush();
+  knifeContact.cancel();
   persist();
   const held = toolStroke?.id;
   toolStroke = undefined;
@@ -624,6 +655,7 @@ void MaterialRenderer.create(canvas, failure)
               cameraBasis(camera).forward,
             ),
           );
+          knifeContact.advance(dt);
           if (!paused || needsDraw) {
             renderer.draw(
               engine.frame,

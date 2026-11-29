@@ -9,16 +9,24 @@ mixed key is never overwritten. Each material also has its own six-state Undo
 history for this session. Reset and switching release gestures; switching cancels
 unfinished service requests before restoring the next material.
 
-A tool choice only equips. `core/cut-stroke.ts` projects the press and final
-release positions onto a camera-facing plane through the sculpture bounds; the
-mean pointer-ray direction keeps the blade in the true perspective slice plane.
-`core/immediate-cut.ts` copies the snapshot and applies the same bounded cutting
-rules in `core/sculpt-tools.ts` synchronously on release. A changed cut gets one
-pre-edit checkpoint and is adopted/persisted immediately; misses leave Undo
-untouched. Cutting never creates a pending request or waits for a network or
-spell animation. The retained server knife API uses the same rules; parity tests
-compare their complete output. The simulation keeps running while the knife is
-held; explicit Pause still holds it. `ui/paint-save.ts` coalesces cut saves across
+A tool choice only equips. `core/cut-stroke.ts` projects the press and current
+pointer positions onto a camera-facing plane through the press-time sculpture
+bounds; the mean pointer-ray direction keeps the blade in the true perspective
+slice plane. `ui/knife-contact.ts` coalesces pointer samples once per frame and
+owns one pre-edit Undo checkpoint for the entire contact, including its short
+settling tail. `core/progressive-knife.ts` uses `core/immediate-cut.ts` and the
+bounded rules in `core/sculpt-tools.ts` to plan the swept cut, then applies only
+new incremental damage and displacement to the live snapshot. It never restores
+the press-time sculpture over ongoing physics. Slime stretches before letting
+go, clay yields steadily, and ice scores before a faster brittle separation.
+Mouse-up does not teleport the pieces: already-touched work finishes moving.
+Changing tools/materials, Undo, capture loss or hiding cancels future work and
+keeps only the partial edit actually made. Misses leave Undo untouched.
+Cutting never creates a pending request or waits for a network. The retained
+server knife API still applies its complete canonical cut at once; parity tests
+cover that helper, not the new contact's intermediate states. The simulation
+keeps running while the knife is held; explicit Pause stops gravity while still
+allowing manual cutting. `ui/paint-save.ts` coalesces cut saves across
 two injected frame callbacks so serialization no longer blocks the first edited
 frame. Workspace switches, Undo, hiding and page exit flush immediately and
 invalidate stale callbacks. Browser saves remain the durable source of truth.

@@ -243,6 +243,41 @@ describe('a knife held down', () => {
 });
 
 describe('the pass keeps its baseline and the live world', () => {
+  it.each([0, 1, 2])(
+    'idle holding does not precharge material %i before contact',
+    (material) => {
+      const start = patch(material);
+      const immediate = clone(start);
+      const waited = clone(start);
+      const a = createKnifePass(start);
+      const b = createKnifePass(start);
+      for (let i = 0; i < 120; i++)
+        expect(b.advance(waited, 1 / 60)).toBe(false);
+      expect(waited).toEqual(start);
+      a.update(through);
+      b.update(through);
+      for (let i = 0; i < 60; i++) {
+        a.advance(immediate, 1 / 60);
+        b.advance(waited, 1 / 60);
+        expect(waited).toEqual(immediate);
+      }
+    },
+  );
+
+  it.each([0, 1, 2])(
+    'reports every actual edit for material %i so Undo can capture it',
+    (material) => {
+      const live = patch(material);
+      const pass = createKnifePass(live);
+      pass.update(through);
+      for (let frame = 0; frame < 8; frame++) {
+        const before = clone(live);
+        const changed = pass.advance(live, 1 / 60);
+        expect(changed).toBe(JSON.stringify(live) !== JSON.stringify(before));
+      }
+    },
+  );
+
   it('does not move the canonical snapshot, and a repeated update does not stack clearance', () => {
     const start = patch(1);
     const saved = clone(start);
@@ -293,7 +328,9 @@ describe('the pass keeps its baseline and the live world', () => {
     expect(pass.advance(live, -0.2)).toBe(false);
     expect(pass.advance(live, Number.NaN)).toBe(false);
     expect(live.positions).toEqual(start.positions);
-    expect(pass.advance(live, 1 / 60)).toBe(true);
+    // Scoring can consume contact work before a visible ice fracture.
+    for (let i = 0; i < 30; i++) pass.advance(live, 1 / 60);
+    expect(live.positions).not.toEqual(start.positions);
     const mid = clone(live);
     pass.cancel();
     expect(pass.pending).toBe(false);
@@ -303,12 +340,16 @@ describe('the pass keeps its baseline and the live world', () => {
     const again = clone(start);
     const closed = createKnifePass(start);
     closed.update(through);
-    closed.advance(again, 1 / 60);
-    const after = clone(again);
+    for (let i = 0; i < 30; i++) closed.advance(again, 1 / 60);
     closed.end();
+    // End finishes touched work; only cancel abandons future work.
+    closed.update(miss);
+    for (let i = 0; i < 240 && closed.pending; i++)
+      closed.advance(again, 1 / 60);
     expect(closed.pending).toBe(false);
+    const after = clone(again);
     expect(closed.advance(again, 1 / 60)).toBe(false);
-    expect(again.positions).toEqual(after.positions);
+    expect(again).toEqual(after);
     expect(maxMove(after, start)).toBeLessThan(start.radius * 10);
   });
 });

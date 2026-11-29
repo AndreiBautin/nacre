@@ -1,5 +1,14 @@
 # Acceptance evidence
 
+## Progressive material knife
+
+The contact path now deforms and separates actual matter during the drag instead
+of applying a complete cut on release. Slime, Clay and Ice have distinct damage
+and movement responses. The shared instantaneous helper and backend API remain
+compatible. Automated and native acceptance for this revision, including the
+exact published commit and any limits, are recorded in the external control
+receipt after the integrated gate passes.
+
 ## Separate Move and Sculpt
 
 Move retains the former grab/pull operation and is the page-load default. The
