@@ -1,5 +1,13 @@
 # Current direction: NACRE
 
+## Latest correction: solid ice landing
+
+Ice must fall and land as a solid instead of collapsing like the soft materials.
+Preserve the actual particle geometry of intact cold-ice pieces during ordinary
+gravity and settling. Broken pieces remain independent; cutting, sculpting,
+melting, Undo and saved edits must still work. Do not replace existing artwork,
+disable gravity or hide the motion behind a visual-only frozen mesh.
+
 ## Latest direction: material resistance while cutting
 
 The user wants to feel a knife passing through material instead of an instant

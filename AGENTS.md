@@ -35,6 +35,12 @@
 
 - Slime idle motion uses weak, localized physical impulses after the user requested continued subtle motion. Never scale, rotate, or displace the whole body procedurally. With idle stirring disabled, supplied energy must decay naturally. Keep the material viscous and translucent.
 
+- Cold ice must keep a solid component shape during ordinary gravity and floor
+  contact. Base components on intact cold-ice bonds so cuts release independent
+  pieces; never lock all ice together or disable gravity. Manual edits and reload
+  establish the current editable reference, not the original seed. Melted ice and
+  the other materials retain their own behavior and existing save identities.
+
 - The latest knife direction uses the normal mouse pointer, without a cutting line
   or trail, including during a drag. No custom cursor or knife model. Screen endpoints
   project through the actual sculpture bounds; cutting sweeps through its depth

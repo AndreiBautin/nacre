@@ -1,5 +1,14 @@
 # Acceptance evidence
 
+## Solid ice settling
+
+The pre-change 1247-particle ice seed fell from a height span of 1.843 to 0.298
+after 240 steps at 60 Hz, while its intact bonds fell from 12,379 to 9,885.
+This is a physical collapse, not only an animated shading issue. The corrected
+drop, independent fragments, editable reference shape and thermal behavior must
+pass the integrated gate; final before/after measurements and native acceptance
+are recorded in the external control receipt after completion.
+
 ## Progressive material knife
 
 The contact path now deforms and separates actual matter during the drag instead

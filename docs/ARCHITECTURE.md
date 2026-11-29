@@ -9,6 +9,17 @@ mixed key is never overwritten. Each material also has its own six-state Undo
 history for this session. Reset and switching release gestures; switching cancels
 unfinished service requests before restoring the next material.
 
+Cold ice needs a component-level solid constraint as well as local bonds.
+`core/ice-solid.ts` fits each connected cold-ice component to its own editable
+reference shape inside `PhysicalSculpture.step`. Gravity and collision still
+move the particles; intact pieces hold their shape instead of folding into a
+puddle. Broken bonds permit independent pieces. Material 2 at temperatures below
+0.65 is eligible; melted ice and the soft materials keep their existing solver.
+Public `PhysicalSculpture.sync()` accepts deliberate brush/knife edits as the new
+reference, whereas the solver's internal frame update does not rebase it. Reload
+and Undo capture the supplied edited geometry rather than restoring a seed.
+The archived standalone `core/materials/ice.ts` engine remains preserved.
+
 A tool choice only equips. `core/cut-stroke.ts` projects the press and current
 pointer positions onto a camera-facing plane through the press-time sculpture
 bounds; the mean pointer-ray direction keeps the blade in the true perspective

@@ -14,7 +14,8 @@ Requires Node 24 and a current desktop browser with WebGPU. For development,
 
 The browser edits real bounded particles and their bonds, with continuous local
 brushes and progressive through-cuts. Saves retain the resulting geometry and
-motion. Slime stretches and rejoins, clay yields, and ice retains a firmer response.
+motion. Slime stretches and rejoins, clay yields, and cold ice lands as solid
+pieces whose intact bonds hold their shape. Cuts release independent fragments.
 The same-origin stateless backend retains validated knife and thermal-impact APIs
 for compatibility; it does not store your artwork.
 

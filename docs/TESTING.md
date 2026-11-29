@@ -192,7 +192,15 @@ modifier on a stationary contact changes the next brush sample. Domain tests
 check the resulting local bulge/dent, falloff, unchanged remote matter, bounded
 positions and retained edits. Native browser checks are recorded separately.
 
-## Deliberately not tested
+## Solid ice settling
+
+Drop tests compare actual cold-ice particle geometry before and after gravity
+and floor contact. They check shape retention, bounded settling, independent cut
+pieces, editable reference geometry and melted-ice eligibility. Existing knife,
+brush, thermal, save and legacy-engine tests remain part of the full gate.
+Native renderer acceptance is separate from these numerical checks.
+
+## Progressive knife contact
 
 Progressive knife tests check actual intermediate geometry, damage, bounded
 eventual separation and material differences. `knife-contact.test.ts` checks
@@ -200,6 +208,8 @@ that edits occur before release, one Undo spans the settling tail, dense pointer
 events coalesce, misses create no checkpoint and cancellation cannot spill work
 into another material. Native visual acceptance remains separate: these tests
 do not establish the subjective feel of slicing or touch input.
+
+## Deliberately not tested
 
 CSS layout and the playground's inline pointer handlers are checked through
 rendered interaction in Chrome. Entry tests inspect only critical boot markup
