@@ -408,6 +408,109 @@ describe('a knife cut under the real solver', () => {
   });
 });
 
+describe('a knife swept along the view', () => {
+  const deepKnife: SculptTool = {
+    kind: 'knife',
+    from: [0, -1, 0],
+    to: [0, 1, 0],
+    normal: [0, 0, 1],
+    radius: 0.3,
+  };
+
+  /** Pairs across x = 0, far along the view, plus one pair off the short stroke. */
+  function deep(): SculptSnapshot {
+    const count = 32;
+    const positions: number[] = [];
+    const bonds: number[] = [];
+    for (let i = 0; i < 15; i++) {
+      const z = -1.4 + i * 0.2;
+      positions.push(-0.04, 0, z, 0.04, 0, z);
+      bonds.push(i * 2, i * 2 + 1, 0.08, 1);
+    }
+    positions.push(-0.04, 1.6, 0, 0.04, 1.6, 0);
+    bonds.push(30, 31, 0.08, 1);
+    const parsed = parseSculpture({
+      version: 1,
+      positions,
+      velocities: new Array<number>(count * 3).fill(0),
+      materials: new Array<number>(count).fill(1),
+      temperatures: new Array<number>(count).fill(0.4),
+      fired: new Array<number>(count).fill(0),
+      bonds,
+      radius: 0.05,
+    });
+    if (!parsed) throw new Error('deep fixture');
+    return parsed;
+  }
+
+  it('cuts clay past a 0.3 radius when the body sits back along the view', () => {
+    for (const material of [0, 1, 2] as const) {
+      const body = deep();
+      body.materials.fill(material);
+      const temperatures = body.temperatures.slice();
+      const fired = body.fired.slice();
+      applySculptTool(body, deepKnife, 'hard');
+      for (let i = 0; i < 15; i++) expect(body.bonds[i * 4 + 3]).toBe(0);
+      expect(body.bonds[15 * 4 + 3]).toBe(1);
+      expect(body.temperatures).toEqual(temperatures);
+      expect(body.fired).toEqual(fired);
+      expect(body.materials.every((value) => value === material)).toBe(true);
+    }
+    const sculpture = deep();
+    const temperatures = sculpture.temperatures.slice();
+    const fired = sculpture.fired.slice();
+    applySculptTool(sculpture, deepKnife, 'hard');
+    for (let i = 0; i < 15; i++) expect(sculpture.bonds[i * 4 + 3]).toBe(0);
+    expect(sculpture.bonds[15 * 4 + 3]).toBe(1);
+    expect(sculpture.materials).toEqual(deep().materials);
+    expect(sculpture.temperatures).toEqual(temperatures);
+    expect(sculpture.fired).toEqual(fired);
+    const moved = new PhysicalSculpture(sculpture);
+    moved.step(1 / 60);
+    expect(moved.state.positions[0]!).toBeLessThan(-0.04);
+    expect(moved.state.positions[3]!).toBeGreaterThan(0.04);
+  });
+
+  it('cuts a sculpture translated along the view, and ignores a parallel stroke', () => {
+    const sculpture = row();
+    for (let i = 2; i < sculpture.positions.length; i += 3)
+      sculpture.positions[i] = 1.4;
+    applySculptTool(sculpture, { ...knife, radius: 0.3 }, 'hard');
+    expect(sculpture.bonds[15 * 4 + 3]).toBe(0);
+    const parallel = deep();
+    const before = parallel.positions.slice();
+    applySculptTool(
+      parallel,
+      { ...deepKnife, from: [0, 0, -1], to: [0, 0, 1] },
+      'hard',
+    );
+    expect(parallel.positions).toEqual(before);
+    expect(parallel.bonds).toEqual(deep().bonds);
+  });
+
+  it('parts unbonded matter that touches across the blade and leaves a wide gap', () => {
+    const touch = deep();
+    touch.bonds.fill(0);
+    touch.radius = 0.05;
+    for (let i = 0; i < 15; i++) {
+      touch.positions[i * 6] = -0.03;
+      touch.positions[i * 6 + 3] = 0.03;
+    }
+    const far = touch.positions.slice(30 * 3, 32 * 3);
+    applySculptTool(touch, { ...deepKnife, radius: 0.4 }, 'gentle');
+    expect(touch.positions[0]!).toBeLessThan(-0.03);
+    expect(touch.positions[3]!).toBeGreaterThan(0.03);
+    expect(touch.positions.slice(30 * 3, 32 * 3)).toEqual(far);
+    expect(touch.materials).toEqual(deep().materials);
+    const wide = deep();
+    wide.bonds = [];
+    for (let i = 0; i < 32; i++) wide.positions[i * 3] = i < 16 ? -0.45 : 0.45;
+    const still = wide.positions.slice();
+    applySculptTool(wide, { ...deepKnife, radius: 0.7 }, 'extreme');
+    expect(wide.positions).toEqual(still);
+  });
+});
+
 describe('frost over many ice particles', () => {
   it('rebonds through one lookup, never duplicating a pair', () => {
     const ice = block(2, 0.4);

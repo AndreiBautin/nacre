@@ -90,51 +90,94 @@ const strengthOf = (preset: ForcePreset): number =>
 
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
 
+/** Room-scale reach of the blade along the view. Snapshots sit inside this. */
+const SWEEP = 6;
+
+type Blade = {
+  view: Vec3;
+  /** Stroke with its view component removed, so depth does not shorten it. */
+  across: Vec3;
+  /** Faces the cut. Perpendicular to both the screen stroke and the view. */
+  plane: Vec3;
+};
+
 /**
- * How far one point on the blade plane is from the stroke, measured in the
- * plane: zero on the segment, growing to either side and past its ends.
+ * The blade is the screen stroke extruded along the view, not a short
+ * segment in space. A stroke parallel to the view has no screen direction.
  */
-const fromStroke = (point: Vec3, from: Vec3, stroke: Vec3): number => {
-  const along = clamp01(dot(sub(point, from), stroke) / dot(stroke, stroke));
-  return length(
-    sub(point, [
-      from[0] + stroke[0] * along,
-      from[1] + stroke[1] * along,
-      from[2] + stroke[2] * along,
-    ]),
-  );
+const bladeOf = (
+  tool: Extract<SculptTool, { kind: 'knife' }>,
+): Blade | undefined => {
+  const view = unit(tool.normal);
+  if (!view) return;
+  const stroke = sub(tool.to, tool.from);
+  if (length(stroke) <= TINY) return;
+  const across = sub(stroke, scale(view, dot(stroke, view)));
+  if (length(across) <= TINY) return;
+  const plane = unit(cross(across, view));
+  if (!plane) return;
+  return { view, across, plane };
+};
+
+/** Signed side of the cut, progress along the stroke, and view depth. */
+const placeOf = (
+  point: Vec3,
+  from: Vec3,
+  blade: Blade,
+): { side: number; along: number; lateral: number; depth: number } => {
+  const rel = sub(point, from);
+  const depth = dot(rel, blade.view);
+  const flat = sub(rel, scale(blade.view, depth));
+  const span = dot(blade.across, blade.across);
+  const along = dot(flat, blade.across) / span;
+  const closest = scale(blade.across, clamp01(along));
+  return {
+    side: dot(rel, blade.plane),
+    along,
+    lateral: length(sub(flat, closest)),
+    depth,
+  };
 };
 
 /**
  * A knife opens the bonds its blade plane crosses inside the stroke and its
- * radius, then parts the two faces it made. Breaking bonds alone was not
- * a cut: the soft solver welds touching clay back within a few frames
- * (contacts join soft surfaces closer than 1.76 particle radii), and the
- * density field never showed a gap. So every particle near the plane and
- * over the cut is moved off it, each to its own side, until the faces
- * stand a little more than that welding distance apart, with a short
- * falloff so neighbouring bonds shear rather than snap, and given a small
- * separating velocity. Only the cut region moves: no particle is added or
- * removed, no material changes, and a stroke that cuts nothing moves
- * nothing.
+ * radius, then parts the two faces it made. The stroke is extruded along
+ * the view by a bounded room depth, so a drag cuts a settled body behind
+ * the cursor instead of a band as thick as the radius. Breaking bonds
+ * alone was not a cut: the soft solver welds touching clay back within a
+ * few frames (contacts join soft surfaces closer than 1.76 particle
+ * radii), and the density field never showed a gap. So every particle
+ * near the plane and over the cut is moved off it, each to its own side,
+ * until the faces stand a little more than that welding distance apart,
+ * with a short falloff so neighbouring bonds shear rather than snap, and
+ * given a small separating velocity. Matter that touches across the same
+ * slab with no intact bond still parts; an empty miss or an already wide
+ * gap does not. No particle is added or removed, and no material changes.
  */
 function cutKnife(
   snapshot: SculptSnapshot,
   tool: Extract<SculptTool, { kind: 'knife' }>,
   preset: ForcePreset,
 ): void {
-  const stroke = sub(tool.to, tool.from);
-  if (length(stroke) <= TINY) return;
-  const plane = unit(cross(stroke, tool.normal));
-  if (!plane) return;
+  const blade = bladeOf(tool);
+  if (!blade) return;
   const positions = snapshot.positions;
+  const over = (point: Vec3): boolean => {
+    const place = placeOf(point, tool.from, blade);
+    return (
+      place.along >= 0 &&
+      place.along <= 1 &&
+      place.lateral <= tool.radius &&
+      Math.abs(place.depth) <= SWEEP
+    );
+  };
   let cut = 0;
   for (let k = 0; k < snapshot.bonds.length; k += 4) {
     if (snapshot.bonds[k + 3] !== 1) continue;
     const a = at(positions, snapshot.bonds[k]!);
     const b = at(positions, snapshot.bonds[k + 1]!);
-    const sideA = dot(sub(a, tool.from), plane);
-    const sideB = dot(sub(b, tool.from), plane);
+    const sideA = dot(sub(a, tool.from), blade.plane);
+    const sideB = dot(sub(b, tool.from), blade.plane);
     if (!(sideA * sideB < 0)) continue;
     const t = sideA / (sideA - sideB);
     const hit: Vec3 = [
@@ -142,13 +185,32 @@ function cutKnife(
       a[1] + (b[1] - a[1]) * t,
       a[2] + (b[2] - a[2]) * t,
     ];
-    const along = dot(sub(hit, tool.from), stroke) / dot(stroke, stroke);
-    if (along < 0 || along > 1) continue;
-    if (fromStroke(hit, tool.from, stroke) > tool.radius) continue;
+    if (!over(hit)) continue;
     snapshot.bonds[k + 3] = 0;
     cut += 1;
   }
-  if (cut === 0) return;
+  // No intact bond crossed. Part only soft matter that still touches
+  // across this slab. A wide gap, or matter on one side, stays put.
+  let touching = cut > 0;
+  if (!touching) {
+    const weld = snapshot.radius * 1.76;
+    let neg = -Infinity;
+    let pos = Infinity;
+    for (let i = 0; i < snapshot.materials.length; i++) {
+      const place = placeOf(at(positions, i), tool.from, blade);
+      if (
+        place.along < 0 ||
+        place.along > 1 ||
+        place.lateral > tool.radius ||
+        Math.abs(place.depth) > SWEEP
+      )
+        continue;
+      if (place.side < 0) neg = Math.max(neg, place.side);
+      else pos = Math.min(pos, place.side);
+    }
+    touching = neg > -Infinity && pos < Infinity && pos - neg <= weld;
+  }
+  if (!touching) return;
   // Each face ends at least `half` from the plane: together a gap wider
   // than the weld distance, bounded by the particle size, never the scene.
   const r = snapshot.radius;
@@ -159,15 +221,13 @@ function cutKnife(
   const speed = 0.25 + strengthOf(preset) * 0.45;
   for (let i = 0; i < snapshot.materials.length; i++) {
     const p = at(positions, i);
-    const side = dot(sub(p, tool.from), plane);
+    const place = placeOf(p, tool.from, blade);
+    const side = place.side;
     const depth = Math.abs(side);
     if (depth >= band + fade) continue;
-    // Where the particle meets the plane, and how far that is from the cut.
-    const onPlane = sub(p, scale(plane, side));
-    // Only over the cut: past the stroke's radius nothing moves, so bonds
-    // the blade did not cross are never stretched (brittle ice would crack
-    // past the stroke). The opening tapers over the last particle radius.
-    const inside = tool.radius - fromStroke(onPlane, tool.from, stroke);
+    // Past the stroke, or outside the view sweep, nothing moves.
+    if (Math.abs(place.depth) > SWEEP) continue;
+    const inside = tool.radius - place.lateral;
     if (inside <= 0) continue;
     const reach = Math.min(1, inside / r);
     const sign = side >= 0 ? 1 : -1;
@@ -183,14 +243,14 @@ function cutKnife(
       const lo = axis === 1 ? FLOOR + r * 0.7 : -WALL;
       positions[k + axis] = Math.min(
         WALL,
-        Math.max(lo, positions[k + axis]! + plane[axis]! * sign * move),
+        Math.max(lo, positions[k + axis]! + blade.plane[axis]! * sign * move),
       );
       snapshot.velocities[k + axis] = Math.min(
         16,
         Math.max(
           -16,
           snapshot.velocities[k + axis]! +
-            plane[axis]! * sign * speed * (move / half),
+            blade.plane[axis]! * sign * speed * (move / half),
         ),
       );
     }
