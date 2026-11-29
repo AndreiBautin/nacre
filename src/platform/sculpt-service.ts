@@ -4,20 +4,12 @@ import {
   type SculptAction,
   type SculptSnapshot,
 } from '../core/physical-sculpture';
+import type { SculptTool } from '../core/sculpt-tools';
 
-export async function requestSculptTest(
+async function readSculpture(
+  response: Response,
   sculpture: SculptSnapshot,
-  action: SculptAction,
-  preset: ForcePreset,
-  signal: AbortSignal,
 ): Promise<SculptSnapshot> {
-  signal.throwIfAborted();
-  const response = await fetch('./api/sculpt', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sculpture, action, preset }),
-    signal,
-  });
   if (!response.ok)
     throw new Error('The test could not run. Your sculpture is unchanged.');
   const reader = response.body?.getReader();
@@ -58,4 +50,36 @@ export async function requestSculptTest(
   )
     throw new Error('The test returned an invalid sculpture.');
   return result;
+}
+
+export async function requestSculptTool(
+  sculpture: SculptSnapshot,
+  tool: SculptTool,
+  preset: ForcePreset,
+  signal: AbortSignal,
+): Promise<SculptSnapshot> {
+  signal.throwIfAborted();
+  const response = await fetch('./api/sculpt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sculpture, tool, preset }),
+    signal,
+  });
+  return readSculpture(response, sculpture);
+}
+
+export async function requestSculptTest(
+  sculpture: SculptSnapshot,
+  action: SculptAction,
+  preset: ForcePreset,
+  signal: AbortSignal,
+): Promise<SculptSnapshot> {
+  signal.throwIfAborted();
+  const response = await fetch('./api/sculpt', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sculpture, action, preset }),
+    signal,
+  });
+  return readSculpture(response, sculpture);
 }

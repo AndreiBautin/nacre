@@ -4,6 +4,7 @@ import {
   type ForcePreset,
   type SculptAction,
 } from '../core/physical-sculpture';
+import { applySculptTool, parseSculptTool } from '../core/sculpt-tools';
 
 const actions: readonly SculptAction[] = [
   'drop',
@@ -64,17 +65,20 @@ export async function handleSculptRequest(request: Request): Promise<Response> {
       return json({ error: 'Invalid action' }, 400);
     const input = value as Record<string, unknown>;
     const sculpture = parseSculpture(input['sculpture']);
-    if (
-      !sculpture ||
-      !actions.includes(input['action'] as SculptAction) ||
-      !presets.includes(input['preset'] as ForcePreset)
-    )
+    if (!sculpture || !presets.includes(input['preset'] as ForcePreset))
       return json({ error: 'Invalid sculpture or action' }, 400);
-    testSculpture(
-      sculpture,
-      input['action'] as SculptAction,
-      input['preset'] as ForcePreset,
-    );
+    if ('tool' in input) {
+      const tool = parseSculptTool(input['tool']);
+      if (!tool) return json({ error: 'Invalid tool' }, 400);
+      applySculptTool(sculpture, tool, input['preset'] as ForcePreset);
+    } else if (!actions.includes(input['action'] as SculptAction))
+      return json({ error: 'Invalid sculpture or action' }, 400);
+    else
+      testSculpture(
+        sculpture,
+        input['action'] as SculptAction,
+        input['preset'] as ForcePreset,
+      );
     if (!parseSculpture(sculpture))
       return json({ error: 'Simulation could not complete' }, 422);
     return json({ sculpture });
