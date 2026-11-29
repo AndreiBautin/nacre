@@ -80,7 +80,7 @@
   height: 100%;
   display: block;
   touch-action: none;
-  cursor: grab;
+  cursor: default;
 }
 .playground canvas {
   opacity: 1;
@@ -93,12 +93,6 @@
 }
 .playground.entry-immediate canvas {
   transition: none;
-}
-.playground canvas:active {
-  cursor: grabbing;
-}
-.playground canvas.tool-equipped {
-  cursor: none;
 }
 .playground button,
 .playground a {

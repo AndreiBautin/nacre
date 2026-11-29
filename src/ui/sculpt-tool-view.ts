@@ -1,8 +1,8 @@
 import './sculpt-tool-view.css';
 
 /**
- * Minimal cutting cursor and aimed spell feedback over the stage.
- * The cut marker is one hairline at the pointer, with a faint stroke trail.
+ * Drag-only cutting feedback and aimed spell feedback over the stage.
+ * The native pointer stays visible; only an active stroke adds a faint line.
  * Presentation only: pointer-events none, no page listeners or timers.
  * The playground calls in: `move` as the pointer moves,
  * `launch` when a throw is sent, `impact` only once the backend has said
@@ -131,9 +131,6 @@ export function createSculptToolView(
   const trailLine = svg('polyline', { points: '' });
   trailArt.append(trailLine);
 
-  const knife = div('sculpt-tool-knife');
-  knife.append(div('sculpt-tool-cut-mark'));
-
   const aim = div('sculpt-tool-aim');
   const orb = div('sculpt-tool-orb');
   orb.append(div('sculpt-tool-orb-core'));
@@ -142,12 +139,11 @@ export function createSculptToolView(
   const burst = div('sculpt-tool-burst');
   for (let k = 0; k < 6; k += 1) burst.append(div('sculpt-tool-spark'));
 
-  root.append(trailArt, burst, projectile, knife, aim, orb);
+  root.append(trailArt, burst, projectile, aim, orb);
   host.append(root);
 
   let tool: EquippedTool = 'hand';
   let at: Point | undefined;
-  let angle = REST_ANGLE;
   let trail: readonly Point[] = [];
   let disposed = false;
 
@@ -188,7 +184,6 @@ export function createSculptToolView(
   const show = (): void => {
     root.dataset.tool = tool;
     const visible = at !== undefined;
-    knife.hidden = !(visible && tool === 'knife');
     const throwing = tool === 'fire' || tool === 'frost';
     orb.hidden = !(visible && throwing);
     aim.hidden = !(visible && throwing);
@@ -199,7 +194,6 @@ export function createSculptToolView(
     equip(next) {
       if (disposed || next === tool) return;
       tool = next;
-      angle = REST_ANGLE;
       clearTrail();
       // A throw in flight belongs to the tool that threw it.
       stopProjectile();
@@ -209,15 +203,10 @@ export function createSculptToolView(
     move(x, y, active) {
       if (disposed || !finite(x, y)) return;
       const p = local(x, y);
-      const before = at;
       at = p;
       if (tool === 'knife') {
-        if (before !== undefined) angle = bladeAngle(angle, before, p, active);
-        if (!active) angle += (REST_ANGLE - angle) * 0.2;
-        place(knife, p, ` rotate(${angle.toFixed(1)}deg)`);
-        knife.classList.toggle('sculpt-tool-cutting', active);
-        if (active && !reducedMotion) {
-          trail = extendTrail(trail, p);
+        if (active) {
+          trail = trail.length === 0 ? [p] : [trail[0]!, p];
           trailLine.setAttribute('points', trailAttribute(trail));
         } else if (trail.length > 0) clearTrail();
       } else if (tool === 'fire' || tool === 'frost') {
@@ -230,7 +219,6 @@ export function createSculptToolView(
       if (disposed) return;
       at = undefined;
       clearTrail();
-      knife.classList.remove('sculpt-tool-cutting');
       show();
     },
     launch(x, y) {
@@ -278,7 +266,6 @@ export function createSculptToolView(
       stopProjectile();
       stopBurst();
       clearTrail();
-      knife.classList.remove('sculpt-tool-cutting');
       // Hidden until the pointer moves again; the next move redraws it.
       at = undefined;
       show();

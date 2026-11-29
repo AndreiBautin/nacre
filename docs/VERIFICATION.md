@@ -1,9 +1,22 @@
 # Acceptance evidence
 
-## November 28 minimalist cutting cursor
+## November 28 normal mouse and through-body cutting
 
-The user rejected the rendered knife as visually excessive. The current tool
-uses a one-pixel, 18-pixel-long neutral cutting mark and a faint stroke line.
+Removed the custom cutting mark and cursor hiding. A faint straight line appears
+only while dragging; it previews the same press-to-release pass sent to the
+backend. Actual sculpture bounds and pointer rays determine its plane, and
+the bounded blade sweep reaches through the body instead of a shallow 0.3 band.
+
+Native Chrome local acceptance: on the settled Clay workspace, pause, equip
+Knife, drag vertically from background through the body. The rendered clay
+opened into two visible faces, the service reported a changed sculpture, and
+Undo restored the original body. The native pointer remained visible with no
+knife model or resting mark. Production refresh is recorded in the external
+control receipt after publication.
+
+## Earlier November 28 cutting cursor (superseded)
+
+The user rejected the rendered knife as visually excessive. That revision used a one-pixel, 18-pixel-long neutral cutting mark and a faint stroke line.
 No blade canvas, shader, material, handle or GPU allocation remains in the main
 tool view. The prior renderer and tests stay preserved outside its import graph.
 Physical cutting, material saves and Undo are unchanged. The rendered-blade

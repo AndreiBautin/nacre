@@ -9,15 +9,19 @@ mixed key is never overwritten. Each material also has its own six-state Undo
 history for this session. Reset and switching release gestures; switching cancels
 unfinished service requests before restoring the next material.
 
-A tool choice only equips. A knife stroke projects onto a camera-facing plane;
+A tool choice only equips. `core/cut-stroke.ts` projects the press and final
+release positions onto a camera-facing plane through the sculpture bounds; the
+mean pointer-ray direction keeps the blade in the true perspective slice plane.
+The backend extrudes that bounded stroke through the sculpture depth;
 projectiles ray-pick an actual particle, rejecting empty-space clicks. The bounded
 tool geometry travels through `platform/sculpt-service.ts` to `server/worker.ts`
 and `core/sculpt-tools.ts`, which modifies only intersecting bonds or an impact
 neighborhood. The response must retain the same particle count and identities.
 Simulation pauses during the request; a copied checkpoint precedes adoption.
-`ui/sculpt-tool-view.ts` supplies the visible blade/projectile and success feedback.
-Its cutting cursor is a one-pixel CSS mark with a faint stroke line. The existing
-bounded stroke geometry still owns physical cutting. The former GPU blade in
+`ui/sculpt-tool-view.ts` supplies a faint straight stroke only during a drag,
+plus projectile and confirmed impact feedback. The normal mouse pointer remains
+visible, with no cutting mark or knife model at rest. The line previews the
+press-to-release slice; geometry and physics own the resulting separation. The former GPU blade in
 `platform/knife-renderer.ts` and `platform/knife-shader.ts` remains preserved and
 tested, but is no longer imported by the playground or allocated at runtime.
 The existing API and mixed renderer remain for compatibility and regression tests.

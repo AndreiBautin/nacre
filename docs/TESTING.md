@@ -1,3 +1,8 @@
+The screen-to-cut regressions in `cut-stroke.test.ts` cover actual sculpture
+bounds, perspective, rotated views, offsets, final endpoints and invalid drags.
+The cut depth tests exercise material behind the stroke plane and finite misses.
+Native browser acceptance remains separate from these mathematical checks.
+
 # Testing
 
 `knife-renderer.test.ts` executes the real blade WGSL on native WebGPU. Readback
@@ -6,7 +11,7 @@ fixed tip alignment under roll, changed shading and safe draws after disposal.
 It saves rest/tilt PNGs under `artifacts/knife` for visual review. Pointer helpers
 cover bounded roll and reduced-motion behavior. These checks do not judge beauty
 or certify high-DPI sharpness; actual tool use is reviewed separately in Chrome.
-This retained renderer is no longer used by the minimal CSS cutting cursor.
+This retained renderer is no longer used by the normal-pointer cutting UI.
 
 The single-material revision adds `material-workspaces.test.ts`: independent
 homogeneous state, saved damage/temperature/fired progress, invalid cross-material

@@ -6,6 +6,7 @@ import {
 } from '../core/physical-sculpture';
 import { requestSculptTool } from '../platform/sculpt-service';
 import type { SculptTool } from '../core/sculpt-tools';
+import { projectCutStroke } from '../core/cut-stroke';
 import {
   createMaterialSculpture,
   type WorkspaceMaterial,
@@ -104,8 +105,7 @@ const toolView = createSculptToolView(
   root.querySelector<HTMLElement>('.playground')!,
   reduced.matches,
 );
-let toolStroke:
-  { id: number; from: Vec3; last: Vec3; x: number; y: number } | undefined;
+let toolStroke: { id: number; from: { x: number; y: number } } | undefined;
 let pending: AbortController | undefined;
 let toolCursor: { x: number; y: number } | undefined;
 let lastSaved = 0;
@@ -170,7 +170,6 @@ for (const button of testButtons)
     releaseCapture(pointers.discard());
     toolStroke = undefined;
     equipped = button.dataset['tool'] as EquippedTool;
-    canvas.classList.toggle('tool-equipped', equipped !== 'hand');
     toolView.equip(equipped);
     testButtons.forEach((entry) =>
       entry.setAttribute('aria-pressed', String(entry === button)),
@@ -425,10 +424,7 @@ canvas.addEventListener('pointerdown', (event) => {
       if (equipped === 'knife') {
         toolStroke = {
           id: event.pointerId,
-          from: pointer(event),
-          last: pointer(event),
-          x: event.clientX,
-          y: event.clientY,
+          from: { x: event.clientX, y: event.clientY },
         };
         canvas.setPointerCapture(event.pointerId);
         toolView.move(event.clientX, event.clientY, true);
@@ -461,15 +457,11 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 canvas.addEventListener('pointermove', (event) => {
   if (!stageFailure.acceptSolverCommand()) return;
+  if (toolStroke && event.pointerId !== toolStroke.id) return;
   toolCursor = { x: event.clientX, y: event.clientY };
   toolView.move(event.clientX, event.clientY, !!toolStroke);
   if (pending) return;
   if (toolStroke) {
-    if (event.pointerId === toolStroke.id) {
-      toolStroke.last = pointer(event);
-      toolStroke.x = event.clientX;
-      toolStroke.y = event.clientY;
-    }
     return;
   }
   const kind = pointers.moveKind(event.pointerId);
@@ -498,31 +490,23 @@ canvas.addEventListener('pointermove', (event) => {
 function release(event: PointerEvent): void {
   const stroke = toolStroke;
   if (stroke?.id === event.pointerId) {
-    if (event.type === 'pointerup') {
-      stroke.last = pointer(event);
-      stroke.x = event.clientX;
-      stroke.y = event.clientY;
-    }
+    const tool =
+      event.type === 'pointerup'
+        ? projectCutStroke(
+            engine.state,
+            camera,
+            canvas.getBoundingClientRect(),
+            stroke.from,
+            {
+              x: event.clientX,
+              y: event.clientY,
+            },
+          )
+        : undefined;
     toolStroke = undefined;
     releaseCapture(stroke.id);
     toolView.move(event.clientX, event.clientY, false);
-    if (
-      event.type === 'pointerup' &&
-      Math.hypot(
-        ...stroke.last.map((value, index) => value - stroke.from[index]!),
-      ) > 0.06
-    )
-      void runTool(
-        {
-          kind: 'knife',
-          from: stroke.from,
-          to: stroke.last,
-          normal: cameraBasis(camera).forward,
-          radius: 0.3,
-        },
-        stroke.x,
-        stroke.y,
-      );
+    if (tool) void runTool(tool, event.clientX, event.clientY);
     return;
   }
   releaseCapture(pointers.end(event.pointerId));
@@ -542,7 +526,7 @@ canvas.addEventListener(
   'wheel',
   (event) => {
     event.preventDefault();
-    if (!stageFailure.acceptSolverCommand()) return;
+    if (!stageFailure.acceptSolverCommand() || toolStroke || pending) return;
     needsDraw = true;
     camera.distance = Math.max(
       4,

@@ -9,9 +9,9 @@ The older mixed save and archive projects remain untouched.
 
 Choose Sculpt, Knife, Fireball or Frost to equip a tool, without changing matter.
 Keep the main controls dropdown-free; tools use the balanced `hard` preset.
-The latest visual correction supersedes the rendered blade: show only a thin
-cutting cursor and faint stroke line. The material is the focus; no knife model.
-Drag the cutting cursor through the sculpture to cut along that stroke. Aim a
+The latest visual correction supersedes the rendered blade: keep the normal
+mouse pointer and show only a faint line during a drag. The material is the focus; no knife model.
+Drag through the sculpture to cut along that stroke. Aim a
 projectile at the material to heat or chill a bounded impact area. Right-drag and
 scroll remain camera controls. No canned drop/launch/crush buttons in the main UI.
 The existing same-origin stateless service applies real bond/thermal changes;

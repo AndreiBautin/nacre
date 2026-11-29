@@ -16,7 +16,6 @@
 }
 
 /* Positioned elements: placed by transform from the layer's corner. */
-.sculpt-tool-knife,
 .sculpt-tool-aim,
 .sculpt-tool-orb,
 .sculpt-tool-burst {
@@ -24,21 +23,6 @@
   left: 0;
   top: 0;
   will-change: transform;
-}
-
-/* A single hairline at the contact point; the sculpture stays the focus. */
-.sculpt-tool-knife {
-  width: 0;
-  height: 0;
-  transform-origin: 0 0;
-}
-.sculpt-tool-cut-mark {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 1px;
-  height: 18px;
-  background: rgb(204 222 211 / 70%);
 }
 
 .sculpt-tool-trail {
@@ -50,7 +34,7 @@
 }
 .sculpt-tool-trail polyline {
   fill: none;
-  stroke: rgb(178 196 184 / 22%);
+  stroke: rgb(204 222 211 / 55%);
   stroke-width: 1;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -248,14 +232,13 @@
   }
 }
 
-/* Reduced motion: the tool stays visible; nothing travels, trails or pulses.
+/* Reduced motion: the tool stays visible; nothing travels or pulses.
    A throw is a still marker at the target, and an impact a short fade. */
 .sculpt-tool-reduced .sculpt-tool-orb .sculpt-tool-orb-core,
 .sculpt-tool-reduced .sculpt-tool-projectile,
 .sculpt-tool-reduced .sculpt-tool-burst .sculpt-tool-spark {
   animation: none;
 }
-.sculpt-tool-reduced .sculpt-tool-trail,
 .sculpt-tool-reduced .sculpt-tool-spark {
   display: none;
 }
@@ -268,7 +251,6 @@
   .sculpt-tool-burst .sculpt-tool-spark {
     animation: none;
   }
-  .sculpt-tool-trail,
   .sculpt-tool-spark {
     display: none;
   }
