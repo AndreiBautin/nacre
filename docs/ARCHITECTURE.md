@@ -17,7 +17,11 @@ rules in `core/sculpt-tools.ts` synchronously on release. A changed cut gets one
 pre-edit checkpoint and is adopted/persisted immediately; misses leave Undo
 untouched. Cutting never creates a pending request or waits for a network or
 spell animation. The retained server knife API uses the same rules; parity tests
-compare their complete output. Browser saves remain the durable source of truth.
+compare their complete output. The simulation keeps running while the knife is
+held; explicit Pause still holds it. `ui/paint-save.ts` coalesces cut saves across
+two injected frame callbacks so serialization no longer blocks the first edited
+frame. Workspace switches, Undo, hiding and page exit flush immediately and
+invalidate stale callbacks. Browser saves remain the durable source of truth.
 
 Fire/frost ray-pick an actual particle, rejecting empty-space clicks. Their
 bounded geometry travels through `platform/sculpt-service.ts` to

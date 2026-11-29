@@ -166,6 +166,10 @@ reconstructed silhouettes. This catches intact-looking cuts caused by a rigid
 piece having no room along the exact blade normal; centred seeds alone miss it.
 The old 91cabb6 implementation fails that case with one silhouette.
 
+Cut-save scheduling tests verify that no serialization happens before the frame
+opportunity, repeated cuts coalesce to the latest state, and a lifecycle flush
+invalidates old callbacks even when a new workspace queues another edit.
+
 ## Deliberately not tested
 
 CSS layout and the playground's inline pointer handlers are checked through

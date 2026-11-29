@@ -8,6 +8,7 @@ import { requestSculptTool } from '../platform/sculpt-service';
 import type { SculptTool } from '../core/sculpt-tools';
 import { projectCutStroke } from '../core/cut-stroke';
 import { cutSculpture } from '../core/immediate-cut';
+import { createPaintSave } from './paint-save';
 import {
   createMaterialSculpture,
   type WorkspaceMaterial,
@@ -130,18 +131,25 @@ function cancelTest(): void {
   if (controller)
     testStatus.textContent = 'Tool canceled. Sculpture kept unchanged.';
 }
-function persist(): void {
+const cutSave = createPaintSave(
+  (callback) => runtime.frame(callback),
+  writeSculpture,
+);
+function writeSculpture(): void {
   workspaces.set(material, engine.state);
   if (!saveMaterialSculpture(material, engine.state))
     testStatus.textContent =
       'Browser save unavailable. Keep this page open to retain your sculpture.';
+}
+function persist(): void {
+  cutSave.flush();
 }
 function checkpoint(): void {
   if (undo.remember(engine.state)) {
     undoButton.disabled = false;
   }
 }
-function replaceSculpture(snapshot: SculptSnapshot): void {
+function adoptSculpture(snapshot: SculptSnapshot): void {
   const held = toolStroke?.id;
   toolStroke = undefined;
   releaseCapture(held);
@@ -152,6 +160,9 @@ function replaceSculpture(snapshot: SculptSnapshot): void {
   needsDraw = true;
   geometryDirty = true;
   releaseCapture(pointers.discard());
+}
+function replaceSculpture(snapshot: SculptSnapshot): void {
+  adoptSculpture(snapshot);
   persist();
 }
 undoButton.addEventListener('click', () => {
@@ -199,7 +210,8 @@ async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
       return;
     }
     checkpoint();
-    replaceSculpture(result);
+    adoptSculpture(result);
+    cutSave.request();
     testStatus.textContent = 'Keep sculpting, or Undo.';
     return;
   }
@@ -634,7 +646,7 @@ void MaterialRenderer.create(canvas, failure)
           needsDraw = true;
         }
         try {
-          const gesture = pointers.frame(paused || !!pending || !!toolStroke);
+          const gesture = pointers.frame(paused || !!pending);
           if (gesture.run) {
             if (gesture.steps.length) {
               for (const input of gesture.steps)
@@ -653,7 +665,7 @@ void MaterialRenderer.create(canvas, failure)
             entry.presented();
           }
           samples++;
-          if (now - lastSaved > 3000 && !pending) {
+          if (now - lastSaved > 3000 && !pending && !cutSave.pending) {
             persist();
             lastSaved = now;
           }

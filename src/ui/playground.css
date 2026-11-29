@@ -18,6 +18,9 @@
   gap: 12px;
 }
 .sculpt-tests button {
+  transition:
+    color 140ms ease,
+    border-color 140ms ease;
   background: transparent;
   border: 0;
   border-bottom: 1px solid #a8c0e044;

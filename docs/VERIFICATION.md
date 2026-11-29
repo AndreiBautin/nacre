@@ -1,5 +1,15 @@
 # Acceptance evidence
 
+## Continuous knife interaction
+
+The prior knife held the simulation while tracing a stroke, then serialized a
+validated save before the next frame. A local settled-Slime benchmark measured
+24-42 ms for cut, Undo copy, engine adoption and serialization together. The
+knife no longer holds the solver, and cut saves are coalesced after a frame
+opportunity with synchronous lifecycle flushes. Parser and cut planning timing
+evidence and final native acceptance are kept in the external control receipt.
+These CPU measurements are not a universal browser-frame-rate guarantee.
+
 ## Floor and wall split regression
 
 Native acceptance exposed a case the centred seed did not cover: a settled
