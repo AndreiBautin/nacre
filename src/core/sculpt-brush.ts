@@ -9,6 +9,10 @@ import type { Vec3 } from './project';
  *   each particle moves toward the brush's view axis, in the plane facing
  *   the viewer, so a pinch draws a ridge together without collapsing the
  *   body along its depth.
+ * - **Raise** and **Carve** push the surface out along the brush's outward
+ *   normal, or in against it, most at the centre and nothing at the edge:
+ *   a bulge or a dent grows while held. Only the coordinate along the
+ *   normal changes, so the surface does not slide sideways.
  * - **Smooth** relaxes roughness: each particle moves toward the average of
  *   the neighbours it is bonded to. Only intact bonds count, so separate
  *   pieces are never bridged, and nothing is bonded, heated, frozen or
@@ -21,7 +25,7 @@ import type { Vec3 } from './project';
  * materials are untouched. No clock and no randomness.
  */
 
-export type SculptBrushKind = 'pinch' | 'smooth';
+export type SculptBrushKind = 'pinch' | 'smooth' | 'raise' | 'carve';
 
 export interface SculptBrush {
   kind: SculptBrushKind;
@@ -38,6 +42,12 @@ const MAX_RADIUS = 1.5;
 /** How fast each brush works at its centre, as a share of the gap per second. */
 const PINCH_RATE = 2.4;
 const SMOOTH_RATE = 7;
+/**
+ * Raise and carve speed at the brush centre, as a share of the brush radius
+ * per second: held for half a second to a second, a bulge or dent grows to
+ * a sixth to a third of the brush, never in one step.
+ */
+const BUILD_RATE = 0.35;
 /** However long a step, a particle moves at most this share of its gap. */
 const MAX_SHARE = 0.45;
 /** The room, as the solver bounds it (physical-sculpture.ts). */
@@ -70,7 +80,13 @@ export function applySculptBrush(
   seconds: number,
 ): boolean {
   if (!Number.isFinite(seconds) || seconds <= 0) return false;
-  if (brush.kind !== 'pinch' && brush.kind !== 'smooth') return false;
+  if (
+    brush.kind !== 'pinch' &&
+    brush.kind !== 'smooth' &&
+    brush.kind !== 'raise' &&
+    brush.kind !== 'carve'
+  )
+    return false;
   if (!finite3(brush.point) || !finite3(brush.normal)) return false;
   if (!Number.isFinite(brush.radius) || brush.radius <= 0) return false;
   const nl = Math.hypot(brush.normal[0], brush.normal[1], brush.normal[2]);
@@ -102,7 +118,19 @@ export function applySculptBrush(
   // Where each touched particle is going, decided from the positions as
   // they were, so the result does not depend on particle order.
   const moves = new Float64Array(count * 3);
-  if (brush.kind === 'pinch') {
+  if (brush.kind === 'raise' || brush.kind === 'carve') {
+    // Along the outward normal (inward for carve), most at the centre; at
+    // most half a particle's radius in any one step.
+    const out = brush.kind === 'raise' ? 1 : -1;
+    const reach = Math.min(BUILD_RATE * radius * dt, snapshot.radius * 0.5);
+    for (const i of touched) {
+      const k = i * 3;
+      const f = out * reach * weight[i]!;
+      moves[k] = n[0] * f;
+      moves[k + 1] = n[1] * f;
+      moves[k + 2] = n[2] * f;
+    }
+  } else if (brush.kind === 'pinch') {
     const share = Math.min(MAX_SHARE, PINCH_RATE * dt);
     for (const i of touched) {
       const k = i * 3;
