@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   parseSculpture,
+  PhysicalSculpture,
   type SculptSnapshot,
 } from '../src/core/physical-sculpture';
 import {
@@ -55,8 +56,16 @@ describe('sculpt tools', () => {
         .filter((_, index) => index % 4 === 3)
         .filter((flag) => flag === 0),
     ).toHaveLength(1);
-    expect(sculpture.positions).toEqual(row().positions);
+    // The faces part locally; far along the row nothing moves.
+    const start = row().positions;
+    expect(sculpture.positions[15 * 3]!).toBeLessThan(start[15 * 3]!);
+    expect(sculpture.positions[16 * 3]!).toBeGreaterThan(start[16 * 3]!);
+    for (const far of [0, 5, 26, 31])
+      expect(sculpture.positions.slice(far * 3, far * 3 + 3)).toEqual(
+        start.slice(far * 3, far * 3 + 3),
+      );
     expect(sculpture.materials).toEqual(row().materials);
+    expect(sculpture.positions).toHaveLength(start.length);
     expect(before[15 * 4 + 3]).toBe(1);
   });
 
@@ -215,5 +224,238 @@ describe('sculpt tools', () => {
       requestSculptTool(sculpture, knife, 'hard', controller.signal),
     ).rejects.toThrow();
     vi.unstubAllGlobals();
+  });
+});
+
+/**
+ * A resting block of one material, bonded the way createMixedSculpture
+ * bonds its sculpture: every pair closer than 1.9 radii, which takes in the
+ * face diagonals, so the block holds its shape instead of slumping.
+ */
+function block(material: 1 | 2, temperature = 0.4): SculptSnapshot {
+  const radius = 0.07;
+  const spacing = 0.09;
+  const [nx, ny, nz] = [12, 5, 4];
+  const positions: number[] = [];
+  for (let z = 0; z < nz; z++)
+    for (let y = 0; y < ny; y++)
+      for (let x = 0; x < nx; x++)
+        positions.push(
+          (x - (nx - 1) / 2) * spacing,
+          -1.15 + y * spacing,
+          (z - (nz - 1) / 2) * spacing,
+        );
+  const count = nx * ny * nz;
+  const bonds: number[] = [];
+  for (let a = 0; a < count; a++)
+    for (let b = a + 1; b < count; b++) {
+      const d = Math.hypot(
+        positions[a * 3]! - positions[b * 3]!,
+        positions[a * 3 + 1]! - positions[b * 3 + 1]!,
+        positions[a * 3 + 2]! - positions[b * 3 + 2]!,
+      );
+      if (d < radius * 1.9) bonds.push(a, b, d, 1);
+    }
+  const parsed = parseSculpture({
+    version: 1,
+    positions,
+    velocities: new Array<number>(count * 3).fill(0),
+    materials: new Array<number>(count).fill(material),
+    temperatures: new Array<number>(count).fill(temperature),
+    fired: new Array<number>(count).fill(0),
+    bonds,
+    radius,
+  });
+  if (!parsed) throw new Error('block fixture');
+  return parsed;
+}
+
+/** A blade straight down through the block's middle, across its whole depth. */
+const through: SculptTool = {
+  kind: 'knife',
+  from: [0, -1.4, 0],
+  to: [0, -0.6, 0],
+  normal: [0, 0, 1],
+  radius: 0.5,
+};
+
+/** Run the real solver, as the page does between requests. */
+function settle(state: SculptSnapshot, seconds = 2): SculptSnapshot {
+  const solver = new PhysicalSculpture(state);
+  for (let t = 0; t < seconds * 60; t++) solver.step(1 / 60);
+  return solver.state;
+}
+
+/**
+ * How the two halves of the block stand after the solver has run: the
+ * nearest pair with one particle from each half (by where it started),
+ * and how many bonds still join the halves.
+ */
+const START = block(1).positions;
+function across(state: SculptSnapshot): { gap: number; bonds: number } {
+  const left = (i: number): boolean => START[i * 3]! < 0;
+  const p = state.positions;
+  let gap = Infinity;
+  for (let a = 0; a < state.materials.length; a++)
+    for (let b = 0; b < state.materials.length; b++) {
+      if (!(left(a) && !left(b))) continue;
+      gap = Math.min(
+        gap,
+        Math.hypot(
+          p[a * 3]! - p[b * 3]!,
+          p[a * 3 + 1]! - p[b * 3 + 1]!,
+          p[a * 3 + 2]! - p[b * 3 + 2]!,
+        ),
+      );
+    }
+  let bonds = 0;
+  for (let k = 0; k < state.bonds.length; k += 4)
+    if (
+      state.bonds[k + 3] === 1 &&
+      left(state.bonds[k]!) !== left(state.bonds[k + 1]!)
+    )
+      bonds += 1;
+  return { gap, bonds };
+}
+
+/** The cut as it was before: the crossed bonds opened, nothing parted. */
+function bondsOnly(state: SculptSnapshot): SculptSnapshot {
+  const p = state.positions;
+  for (let k = 0; k < state.bonds.length; k += 4)
+    if (p[state.bonds[k]! * 3]! * p[state.bonds[k + 1]! * 3]! < 0)
+      state.bonds[k + 3] = 0;
+  return state;
+}
+
+describe('a knife cut under the real solver', () => {
+  it('stays open in soft clay, where opening bonds alone welds shut again', () => {
+    const r = block(1).radius;
+    const cut = block(1);
+    applySculptTool(cut, through, 'hard');
+    const after = across(settle(cut));
+    // No bond across the cut, and the faces apart by more than the weld
+    // distance (1.76 r) and the contact distance (1.2 r).
+    expect(after.bonds).toBe(0);
+    expect(after.gap).toBeGreaterThan(r * 1.76);
+    // Opening the bonds alone: contacts weld the faces back together.
+    const old = across(settle(bondsOnly(block(1))));
+    expect(old.bonds).toBeGreaterThan(0);
+  });
+
+  it('shows a real gap in ice, wider than its untouched lattice spacing', () => {
+    const r = block(2).radius;
+    const cut = block(2);
+    applySculptTool(cut, through, 'hard');
+    const after = across(settle(cut));
+    const old = across(settle(bondsOnly(block(2))));
+    expect(after.bonds).toBe(0);
+    expect(after.gap).toBeGreaterThan(r * 1.76);
+    // Opened bonds alone leave the faces at the lattice spacing: no gap to see.
+    expect(after.gap).toBeGreaterThan(old.gap + r * 0.5);
+  });
+
+  it('keeps every particle and its material, finite and inside the room', () => {
+    for (const material of [1, 2] as const) {
+      const cut = block(material);
+      const count = cut.materials.length;
+      applySculptTool(cut, through, 'extreme');
+      const state = settle(cut, 1);
+      expect(state.materials).toEqual(new Array<number>(count).fill(material));
+      expect(state.positions).toHaveLength(count * 3);
+      for (const value of state.positions) {
+        expect(Number.isFinite(value)).toBe(true);
+        expect(Math.abs(value)).toBeLessThanOrEqual(2.55);
+      }
+    }
+  });
+
+  it('cuts only as far as its stroke: a short blade leaves the far end joined', () => {
+    // The blade reaches down only to y = -0.99: the top layers.
+    const short: SculptTool = {
+      kind: 'knife',
+      from: [0, -0.99, 0],
+      to: [0, -0.6, 0],
+      normal: [0, 0, 1],
+      radius: 0.1,
+    };
+    const cut = block(2);
+    applySculptTool(cut, short, 'hard');
+    const p = cut.positions;
+    let low = 0;
+    let high = 0;
+    for (let k = 0; k < cut.bonds.length; k += 4) {
+      const a = cut.bonds[k]!;
+      const b = cut.bonds[k + 1]!;
+      if (!(p[a * 3]! * p[b * 3]! < 0)) continue;
+      if (p[a * 3 + 1]! < -1.06) low += cut.bonds[k + 3]!;
+      else if (p[a * 3 + 1]! > -0.98) high += 1 - cut.bonds[k + 3]!;
+    }
+    // The bottom layers' bonds across the plane are intact; the top ones open.
+    expect(low).toBeGreaterThan(0);
+    expect(high).toBeGreaterThan(0);
+  });
+
+  it('changes nothing at all when it misses', () => {
+    for (const material of [1, 2] as const) {
+      const cut = block(material);
+      applySculptTool(
+        cut,
+        { ...through, from: [2, -1.4, 0], to: [2, -0.6, 0] },
+        'extreme',
+      );
+      expect(cut).toEqual(block(material));
+    }
+  });
+});
+
+describe('frost over many ice particles', () => {
+  it('rebonds through one lookup, never duplicating a pair', () => {
+    const ice = block(2, 0.4);
+    for (let k = 3; k < ice.bonds.length; k += 8) ice.bonds[k] = 0;
+    applySculptTool(
+      ice,
+      { kind: 'frost', point: [0, -1, 0], direction: [0, 1, 0], radius: 1 },
+      'hard',
+    );
+    const pairs = new Set<string>();
+    for (let k = 0; k < ice.bonds.length; k += 4) {
+      const a = ice.bonds[k]!;
+      const b = ice.bonds[k + 1]!;
+      const key = String(Math.min(a, b)) + ':' + String(Math.max(a, b));
+      expect(pairs.has(key)).toBe(false);
+      pairs.add(key);
+    }
+    // Every nearby solid pair within two radii is bonded again.
+    const p = ice.positions;
+    let open = 0;
+    for (let k = 0; k < ice.bonds.length; k += 4) {
+      const a = ice.bonds[k]!;
+      const b = ice.bonds[k + 1]!;
+      const d = Math.hypot(
+        p[a * 3]! - p[b * 3]!,
+        p[a * 3 + 1]! - p[b * 3 + 1]!,
+        p[a * 3 + 2]! - p[b * 3 + 2]!,
+      );
+      if (d <= ice.radius * 2 && ice.bonds[k + 3] === 0) open += 1;
+    }
+    expect(open).toBe(0);
+  });
+
+  it('adds new bonds the next request can still read', () => {
+    const ice = block(2, 0.4);
+    // Drop every fifth bond outright, so frost has to create them anew.
+    const kept: number[] = [];
+    for (let k = 0; k < ice.bonds.length; k += 4)
+      if ((k / 4) % 5 !== 0) kept.push(...ice.bonds.slice(k, k + 4));
+    const before = kept.length;
+    ice.bonds = kept;
+    applySculptTool(
+      ice,
+      { kind: 'frost', point: [0, -1, 0], direction: [0, 1, 0], radius: 1 },
+      'hard',
+    );
+    expect(ice.bonds.length).toBeGreaterThan(before);
+    // parseSculpture refuses a pair stored (higher, lower): it must accept this.
+    expect(parseSculpture(ice)).toBeDefined();
   });
 });
