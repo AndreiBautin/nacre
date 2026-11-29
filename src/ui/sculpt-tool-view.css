@@ -26,20 +26,19 @@
   will-change: transform;
 }
 
-/* The knife's tip is its origin. The WebGPU blade canvas (160 x 210) draws
-   its tip at (80, 12), so it is offset by that much and turns about it. */
+/* A single hairline at the contact point; the sculpture stays the focus. */
 .sculpt-tool-knife {
   width: 0;
   height: 0;
   transform-origin: 0 0;
 }
-.playground .sculpt-tool-knife-canvas {
+.sculpt-tool-cut-mark {
   position: absolute;
-  left: -80px;
-  top: -12px;
-  width: 160px;
-  height: 210px;
-  background: transparent;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 18px;
+  background: rgb(204 222 211 / 70%);
 }
 
 .sculpt-tool-trail {

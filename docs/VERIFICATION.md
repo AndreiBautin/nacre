@@ -1,5 +1,14 @@
 # Acceptance evidence
 
+## November 28 minimalist cutting cursor
+
+The user rejected the rendered knife as visually excessive. The current tool
+uses a one-pixel, 18-pixel-long neutral cutting mark and a faint stroke line.
+No blade canvas, shader, material, handle or GPU allocation remains in the main
+tool view. The prior renderer and tests stay preserved outside its import graph.
+Physical cutting, material saves and Undo are unchanged. The rendered-blade
+acceptance below is historical and does not describe the current cursor.
+
 ## November 28 rendered sculpting blade
 
 The integrated revision passed `npm run verify`: 209 tests in 24 files,

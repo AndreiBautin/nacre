@@ -6,7 +6,7 @@ fixed tip alignment under roll, changed shading and safe draws after disposal.
 It saves rest/tilt PNGs under `artifacts/knife` for visual review. Pointer helpers
 cover bounded roll and reduced-motion behavior. These checks do not judge beauty
 or certify high-DPI sharpness; actual tool use is reviewed separately in Chrome.
-The tool uses the stage device and redraws through its existing frame callback.
+This retained renderer is no longer used by the minimal CSS cutting cursor.
 
 The single-material revision adds `material-workspaces.test.ts`: independent
 homogeneous state, saved damage/temperature/fired progress, invalid cross-material

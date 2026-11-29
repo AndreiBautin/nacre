@@ -181,7 +181,7 @@ function toolHint(): string {
   return equipped === 'hand'
     ? 'Drag to sculpt · Right-drag to orbit'
     : equipped === 'knife'
-      ? 'Drag the blade through the material'
+      ? 'Drag to slice'
       : 'Click the material to aim and cast';
 }
 async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
@@ -611,7 +611,6 @@ window.addEventListener('pagehide', (event) => {
 pauseLabel();
 void MaterialRenderer.create(canvas, failure)
   .then((renderer) => {
-    toolView.connectKnife(renderer.device);
     function frame(now: number): void {
       const actualDt = lastFrame
         ? Math.max(0, (now - lastFrame) / 1000)
@@ -654,7 +653,6 @@ void MaterialRenderer.create(canvas, failure)
             geometryDirty = false;
             entry.presented();
           }
-          toolView.frame();
           samples++;
           if (now - lastSaved > 3000 && !pending) {
             persist();

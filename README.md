@@ -1,7 +1,7 @@
 # NACRE
 
 Pick Slime, Clay or Ice and work with one material at a time. Shape it by hand,
-drag a visible knife through it, or aim fireballs and frost at its surface.
+drag a minimal cutting cursor through it, or aim fireballs and frost at its surface.
 No login; each material autosaves independently in this browser. Undo keeps the
 pre-edit sculpture.
 

@@ -16,11 +16,10 @@ and `core/sculpt-tools.ts`, which modifies only intersecting bonds or an impact
 neighborhood. The response must retain the same particle count and identities.
 Simulation pauses during the request; a copied checkpoint precedes adoption.
 `ui/sculpt-tool-view.ts` supplies the visible blade/projectile and success feedback.
-Its blade uses `platform/knife-renderer.ts` and `platform/knife-shader.ts` on a
-bounded transparent tool canvas, sharing the stage's GPU device. The blade has
-real shaded depth; it remains an overlay rather than participating in the world's
-depth buffer. The existing bounded stroke geometry still owns physical cutting.
-Pointer/tool changes redraw it without adding an animation loop.
+Its cutting cursor is a one-pixel CSS mark with a faint stroke line. The existing
+bounded stroke geometry still owns physical cutting. The former GPU blade in
+`platform/knife-renderer.ts` and `platform/knife-shader.ts` remains preserved and
+tested, but is no longer imported by the playground or allocated at runtime.
 The existing API and mixed renderer remain for compatibility and regression tests.
 The older mixed-playground trace below describes that retained implementation.
 
