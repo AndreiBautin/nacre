@@ -235,33 +235,85 @@ describe('a full slime cut stays two pieces', () => {
     }
   }, 20000);
 
-  it('drops a bond that only touches the plane', () => {
+  it('severs a plane particle from the negative side and keeps its positive bond', () => {
     expect(tool?.kind).toBe('knife');
     if (tool?.kind !== 'knife') return;
-    const planted = clone(body);
-    let bond = -1;
-    for (let k = 0; k < planted.bonds.length; k += 4) {
-      if (planted.bonds[k + 3] !== 1) continue;
-      const a = planted.bonds[k]!;
-      const b = planted.bonds[k + 1]!;
-      const sa = side(at(planted.positions, a), tool);
-      const sb = side(at(planted.positions, b), tool);
-      if (!(sa * sb < 0)) continue;
+    const hitOf = (a: number, b: number): Vec3 => {
+      const sa = side(at(body.positions, a), tool);
+      const sb = side(at(body.positions, b), tool);
       const t = sa / (sa - sb);
-      const hit = at(planted.positions, a).map(
-        (value, axis) => value + (at(planted.positions, b)[axis]! - value) * t,
+      return at(body.positions, a).map(
+        (value, axis) => value + (at(body.positions, b)[axis]! - value) * t,
       ) as Vec3;
-      planted.positions[a * 3] = hit[0];
-      planted.positions[a * 3 + 1] = hit[1];
-      planted.positions[a * 3 + 2] = hit[2];
-      bond = k;
-      break;
+    };
+    let negativeBond = -1;
+    let positiveBond = -1;
+    let negativeMover = -1;
+    let positiveMover = -1;
+    for (let k = 0; k < body.bonds.length; k += 4) {
+      if (body.bonds[k + 3] !== 1) continue;
+      const a = body.bonds[k]!;
+      const b = body.bonds[k + 1]!;
+      const sa = side(at(body.positions, a), tool);
+      const sb = side(at(body.positions, b), tool);
+      if (!(sa * sb < 0)) continue;
+      if (negativeBond < 0 && sb < 0) {
+        negativeBond = k;
+        negativeMover = a;
+      } else if (negativeBond < 0 && sa < 0) {
+        negativeBond = k;
+        negativeMover = b;
+      }
+      if (positiveBond < 0 && sb > 0) {
+        positiveBond = k;
+        positiveMover = a;
+      } else if (positiveBond < 0 && sa > 0) {
+        positiveBond = k;
+        positiveMover = b;
+      }
+      if (negativeBond >= 0 && positiveBond >= 0) break;
     }
-    expect(bond).toBeGreaterThanOrEqual(0);
-    const opened = cutSculpture(planted, tool);
+    expect(negativeBond).toBeGreaterThanOrEqual(0);
+    expect(positiveBond).toBeGreaterThanOrEqual(0);
+    const plant = (mover: number, other: number): SculptSnapshot => {
+      const next = clone(body);
+      const hit = hitOf(mover, other);
+      next.positions[mover * 3] = hit[0];
+      next.positions[mover * 3 + 1] = hit[1];
+      next.positions[mover * 3 + 2] = hit[2];
+      return next;
+    };
+    const negativeOther =
+      body.bonds[
+        negativeBond + (negativeMover === body.bonds[negativeBond] ? 1 : 0)
+      ]!;
+    const negativeBody = plant(negativeMover, negativeOther);
+    // Exact plane membership. A negative residue is a projection bug, not a looser cut.
+    expect(
+      side(at(negativeBody.positions, negativeMover), tool),
+    ).toBeGreaterThanOrEqual(0);
+    const opened = cutSculpture(negativeBody, tool);
     expect(opened).toBeDefined();
-    if (!opened || bond < 0) return;
-    expect(opened.bonds[bond + 3]).toBe(0);
-    expect(opened.materials).toEqual(planted.materials);
+    if (!opened) return;
+    expect(opened.bonds[negativeBond + 3]).toBe(0);
+    expect(opened.materials).toEqual(negativeBody.materials);
+    expect(opened.positions.length).toBe(negativeBody.positions.length);
+    const label = pieces(opened);
+    expect(label[negativeMover]).not.toBe(0);
+    expect(label[negativeMover]).not.toBe(label[negativeOther]);
+    const positiveOther =
+      body.bonds[
+        positiveBond + (positiveMover === body.bonds[positiveBond] ? 1 : 0)
+      ]!;
+    const positiveBody = plant(positiveMover, positiveOther);
+    expect(
+      side(at(positiveBody.positions, positiveMover), tool),
+    ).toBeGreaterThanOrEqual(0);
+    const kept = cutSculpture(positiveBody, tool);
+    expect(kept).toBeDefined();
+    if (!kept) return;
+    expect(kept.bonds[positiveBond + 3]).toBe(1);
+    const keptPieces = pieces(kept);
+    expect(keptPieces[positiveMover]).toBe(keptPieces[positiveOther]);
   }, 20000);
 });
