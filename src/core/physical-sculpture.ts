@@ -144,9 +144,22 @@ function brittle(s: SculptSnapshot, i: number): boolean {
     (s.materials[i] === 2 && s.temperatures[i]! < 0.65)
   );
 }
+/**
+ * Unfired, unfrozen clay: heavy and moldable. Its bonds are stiffer than
+ * slime's, it yields plastically only to a deliberate pull (a strain past
+ * CLAY_YIELD, not the steady load of its own weight), and its motion is
+ * viscously damped, so it holds a form instead of slumping wet.
+ */
+const CLAY_RIGIDITY = 0.8;
+const CLAY_YIELD = 0.22;
+const CLAY_CREEP = 0.05;
+/** Viscous damping of moving clay, per second (velocity × e^(-k dt)). */
+const CLAY_DAMPING = 3;
+const softClay = (s: SculptSnapshot, i: number): boolean =>
+  s.materials[i] === 1 && !brittle(s, i);
 function rigidity(s: SculptSnapshot, i: number): number {
   if (brittle(s, i)) return 0.92;
-  if (s.materials[i] === 1) return 0.55;
+  if (s.materials[i] === 1) return CLAY_RIGIDITY;
   if (s.materials[i] === 2) return 0.025;
   return 0.18 * (1.2 - s.temperatures[i]!);
 }
@@ -400,14 +413,8 @@ export class PhysicalSculpture {
             s.bonds[k + 3] = 0;
             continue;
           }
-          if (
-            s.materials[a] === 1 &&
-            s.materials[b] === 1 &&
-            !brittle(s, a) &&
-            !brittle(s, b) &&
-            strain > 0.12
-          )
-            s.bonds[k + 2] = clamp(rest + (d - rest) * 0.16, 0.01, 1);
+          if (softClay(s, a) && softClay(s, b) && strain > CLAY_YIELD)
+            s.bonds[k + 2] = clamp(rest + (d - rest) * CLAY_CREEP, 0.01, 1);
           if (d < 0.00001) continue;
           const correction = ((d - rest) / d) * rigid * 0.5;
           for (let axis = 0; axis < 3; axis++) {
@@ -425,16 +432,23 @@ export class PhysicalSculpture {
           p[k + 2] = clamp(p[k + 2]!, -2.55, 2.55);
         }
       }
-      for (let i = 0; i < s.materials.length; i++)
+      const clayDrag = Math.exp(-CLAY_DAMPING * dt);
+      for (let i = 0; i < s.materials.length; i++) {
+        // Only soft clay is damped further; every other material keeps
+        // exactly the factors it had.
+        const drag = softClay(s, i) ? clayDrag : 1;
         for (let axis = 0; axis < 3; axis++) {
           const k = i * 3 + axis;
           const onFloor = p[i * 3 + 1]! < FLOOR + s.radius * 0.75;
+          const base = onFloor ? 0.68 : 0.985;
           v[k] = clamp(
-            ((p[k]! - this.before[k]!) / dt) * (onFloor ? 0.68 : 0.985),
+            ((p[k]! - this.before[k]!) / dt) *
+              (drag === 1 ? base : base * drag),
             -16,
             16,
           );
         }
+      }
     }
     this.changed = p.some(
       (value, index) =>
