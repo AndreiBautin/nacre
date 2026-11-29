@@ -1,0 +1,293 @@
+/* The sculptor's tool over the canvas (sculpt-tool-view.ts). Every rule is
+   scoped to sculpt-tool-*; the layer never takes a pointer. */
+.sculpt-tool-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+  contain: strict;
+}
+.sculpt-tool-layer * {
+  pointer-events: none;
+}
+.sculpt-tool-layer [hidden] {
+  display: none;
+}
+
+/* Positioned elements: placed by transform from the layer's corner. */
+.sculpt-tool-knife,
+.sculpt-tool-aim,
+.sculpt-tool-orb,
+.sculpt-tool-burst {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+/* The knife's tip is its origin: the SVG draws the blade down from (0, 0). */
+.sculpt-tool-knife {
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.sculpt-tool-knife-art {
+  position: absolute;
+  left: -14px;
+  top: -2px;
+  overflow: visible;
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 55%));
+  transition: filter 160ms ease;
+}
+.sculpt-tool-edge {
+  fill: none;
+  stroke: rgb(255 255 255 / 70%);
+  stroke-width: 0.6;
+}
+.sculpt-tool-bolster {
+  fill: #8d969d;
+}
+.sculpt-tool-rivet {
+  fill: #b8c0c6;
+}
+.sculpt-tool-cutting .sculpt-tool-knife-art {
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 60%))
+    drop-shadow(0 0 6px rgb(193 206 219 / 35%));
+}
+
+.sculpt-tool-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sculpt-tool-trail polyline {
+  fill: none;
+  stroke: rgb(210 222 232 / 38%);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Fire and frost: an aim ring at the pointer and an orb held beside it. */
+.sculpt-tool-aim {
+  width: 0;
+  height: 0;
+}
+.sculpt-tool-aim::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--sculpt-tool-tint, #dbe3ef);
+  opacity: 0.75;
+}
+.sculpt-tool-aim::after {
+  content: '';
+  position: absolute;
+  left: -1.5px;
+  top: -1.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--sculpt-tool-tint, #dbe3ef);
+}
+
+.sculpt-tool-orb,
+.sculpt-tool-projectile {
+  width: 0;
+  height: 0;
+}
+.sculpt-tool-orb-core {
+  position: absolute;
+  left: -9px;
+  top: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 38% 34%,
+    var(--sculpt-tool-light),
+    var(--sculpt-tool-tint) 45%,
+    var(--sculpt-tool-deep) 100%
+  );
+  box-shadow:
+    0 0 10px var(--sculpt-tool-glow),
+    0 0 22px var(--sculpt-tool-haze);
+}
+.sculpt-tool-orb .sculpt-tool-orb-core {
+  animation: sculpt-tool-breathe 1.8s ease-in-out infinite alternate;
+}
+
+/* Palettes. */
+.sculpt-tool-layer[data-tool='fire'],
+.sculpt-tool-projectile[data-tool='fire'],
+.sculpt-tool-burst[data-tool='fire'] {
+  --sculpt-tool-light: #fff1c9;
+  --sculpt-tool-tint: #ff9a3d;
+  --sculpt-tool-deep: #a8300f;
+  --sculpt-tool-glow: rgb(255 140 50 / 70%);
+  --sculpt-tool-haze: rgb(255 90 30 / 25%);
+}
+.sculpt-tool-layer[data-tool='frost'],
+.sculpt-tool-projectile[data-tool='frost'],
+.sculpt-tool-burst[data-tool='frost'] {
+  --sculpt-tool-light: #ffffff;
+  --sculpt-tool-tint: #a9ddff;
+  --sculpt-tool-deep: #3f78a8;
+  --sculpt-tool-glow: rgb(170 220 255 / 70%);
+  --sculpt-tool-haze: rgb(120 190 255 / 25%);
+}
+
+/* A throw: flies from the orb to the target, then waits there, faintly
+   pulsing, until the backend answers (impact) or the throw is cancelled. */
+.sculpt-tool-projectile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+}
+.sculpt-tool-projectile.sculpt-tool-flying,
+.sculpt-tool-projectile.sculpt-tool-pending {
+  display: block;
+  transform: translate(var(--sculpt-tool-to-x), var(--sculpt-tool-to-y));
+}
+.sculpt-tool-projectile.sculpt-tool-flying {
+  animation:
+    sculpt-tool-fly var(--sculpt-tool-flight, 300ms)
+      cubic-bezier(0.3, 0.1, 0.4, 1) both,
+    sculpt-tool-wait 900ms ease-in-out var(--sculpt-tool-flight, 300ms) infinite
+      alternate;
+}
+.sculpt-tool-projectile .sculpt-tool-orb-core {
+  transform: scale(0.72);
+}
+
+/* The burst: a soft flash and six sparks, played once per impact. */
+.sculpt-tool-burst {
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.sculpt-tool-burst::before {
+  content: '';
+  position: absolute;
+  left: -26px;
+  top: -26px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    var(--sculpt-tool-light) 0%,
+    var(--sculpt-tool-glow) 30%,
+    transparent 70%
+  );
+}
+.sculpt-tool-spark {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--sculpt-tool-light);
+  box-shadow: 0 0 6px var(--sculpt-tool-glow);
+}
+.sculpt-tool-spark:nth-child(1) {
+  --sculpt-tool-spark: translate(0, -22px);
+}
+.sculpt-tool-spark:nth-child(2) {
+  --sculpt-tool-spark: translate(19px, -11px);
+}
+.sculpt-tool-spark:nth-child(3) {
+  --sculpt-tool-spark: translate(19px, 11px);
+}
+.sculpt-tool-spark:nth-child(4) {
+  --sculpt-tool-spark: translate(0, 22px);
+}
+.sculpt-tool-spark:nth-child(5) {
+  --sculpt-tool-spark: translate(-19px, 11px);
+}
+.sculpt-tool-spark:nth-child(6) {
+  --sculpt-tool-spark: translate(-19px, -11px);
+}
+.sculpt-tool-burst.sculpt-tool-bursting {
+  animation: sculpt-tool-flash 520ms ease-out both;
+}
+.sculpt-tool-burst.sculpt-tool-bursting .sculpt-tool-spark {
+  animation: sculpt-tool-scatter 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes sculpt-tool-fly {
+  from {
+    transform: translate(var(--sculpt-tool-from-x), var(--sculpt-tool-from-y));
+  }
+  to {
+    transform: translate(var(--sculpt-tool-to-x), var(--sculpt-tool-to-y));
+  }
+}
+@keyframes sculpt-tool-wait {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+@keyframes sculpt-tool-breathe {
+  to {
+    filter: brightness(1.15);
+  }
+}
+@keyframes sculpt-tool-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes sculpt-tool-scatter {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: var(--sculpt-tool-spark) scale(0.3);
+  }
+}
+
+/* Reduced motion: the tool stays visible; nothing travels, trails or pulses.
+   A throw is a still marker at the target, and an impact a short fade. */
+.sculpt-tool-reduced .sculpt-tool-orb .sculpt-tool-orb-core,
+.sculpt-tool-reduced .sculpt-tool-projectile,
+.sculpt-tool-reduced .sculpt-tool-burst .sculpt-tool-spark {
+  animation: none;
+}
+.sculpt-tool-reduced .sculpt-tool-trail,
+.sculpt-tool-reduced .sculpt-tool-spark {
+  display: none;
+}
+.sculpt-tool-reduced .sculpt-tool-knife-art {
+  transition: none;
+}
+.sculpt-tool-reduced .sculpt-tool-projectile.sculpt-tool-pending {
+  opacity: 0.8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sculpt-tool-orb .sculpt-tool-orb-core,
+  .sculpt-tool-projectile,
+  .sculpt-tool-burst .sculpt-tool-spark {
+    animation: none;
+  }
+  .sculpt-tool-trail,
+  .sculpt-tool-spark {
+    display: none;
+  }
+}
