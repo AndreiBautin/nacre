@@ -321,30 +321,63 @@ function cutKnife(
       MAX_SHIFT * r,
       Math.max(0, CLEAR * r - (nearPlus - nearMinus)),
     );
+    // How far a whole side can travel along its direction before any of
+    // its particles would leave the room: the solver's own bounds. A side
+    // never moves further than that, so no piece is clamped out of shape,
+    // and a particle already past a bound is never pushed further past it.
+    const roomOf = (dir: 1 | -1, side: ReadonlySet<number>): number => {
+      let room = Infinity;
+      for (let i = 0; i < count; i++) {
+        if (!side.has(piece[i]!)) continue;
+        for (let axis = 0; axis < 3; axis++) {
+          const d = blade.plane[axis]! * dir;
+          if (Math.abs(d) < 1e-12) continue;
+          const p = positions[i * 3 + axis]!;
+          const lo = axis === 1 ? FLOOR + r * 0.7 : -WALL;
+          room = Math.min(room, d > 0 ? (WALL - p) / d : (lo - p) / d);
+        }
+      }
+      return Math.max(0, room);
+    };
+    const roomPlus = massPlus === 0 ? 0 : roomOf(1, plus);
+    const roomMinus = massMinus === 0 ? 0 : roomOf(-1, minus);
+    // The lighter side travels further; a lone piece the whole way. What a
+    // side cannot take against a wall goes to the other side if it has room;
+    // if neither has, the gap is as wide as the room allows, never forced.
     const total = massPlus + massMinus;
-    // The lighter piece travels further; a lone piece travels the whole way.
-    const shiftPlus =
-      massMinus === 0 ? need : (need * massMinus) / Math.max(1, total);
-    const shiftMinus =
-      massPlus === 0 ? need : (need * massPlus) / Math.max(1, total);
+    let shiftPlus = Math.min(
+      roomPlus,
+      massMinus === 0 ? need : (need * massMinus) / Math.max(1, total),
+    );
+    let shiftMinus = Math.min(
+      roomMinus,
+      massPlus === 0 ? need : (need * massPlus) / Math.max(1, total),
+    );
+    let left = need - shiftPlus - shiftMinus;
+    const morePlus = Math.min(Math.max(0, left), roomPlus - shiftPlus);
+    shiftPlus += morePlus;
+    left -= morePlus;
+    shiftMinus += Math.min(Math.max(0, left), roomMinus - shiftMinus);
     for (let i = 0; i < count; i++) {
       const id = piece[i]!;
       const dir = plus.has(id) ? 1 : minus.has(id) ? -1 : 0;
       if (dir === 0) continue;
       const move = dir > 0 ? shiftPlus : shiftMinus;
+      // A side pinned against the room is not given speed into the wall.
+      const free =
+        (dir > 0 ? roomPlus - shiftPlus : roomMinus - shiftMinus) > r;
       const k = i * 3;
       for (let axis = 0; axis < 3; axis++) {
-        positions[k + axis] = clampInto(
-          axis,
-          positions[k + axis]! + blade.plane[axis]! * dir * move,
-        );
-        snapshot.velocities[k + axis] = Math.min(
-          16,
-          Math.max(
-            -16,
-            snapshot.velocities[k + axis]! + blade.plane[axis]! * dir * speed,
-          ),
-        );
+        positions[k + axis] =
+          positions[k + axis]! + blade.plane[axis]! * dir * move;
+        if (free)
+          snapshot.velocities[k + axis] = Math.min(
+            16,
+            Math.max(
+              -16,
+              snapshot.velocities[k + axis]! + blade.plane[axis]! * dir * speed,
+            ),
+          );
       }
     }
   }

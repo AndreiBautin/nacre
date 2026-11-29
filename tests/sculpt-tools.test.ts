@@ -862,3 +862,124 @@ describe('a full knife pass through slime', () => {
         );
   });
 });
+
+describe('a full cut beside the walls and floor', () => {
+  /** The slime seed moved so its extreme along `axis` sits `gap` inside the bound. */
+  function against(axis: 0 | 1, gap: number): SculptSnapshot {
+    const s = createMaterialSculpture('slime');
+    let lo = Infinity;
+    for (let i = axis; i < s.positions.length; i += 3)
+      lo = Math.min(lo, s.positions[i]!);
+    const bound = axis === 1 ? -1.25 + s.radius * 0.7 : -2.55;
+    for (let i = axis; i < s.positions.length; i += 3)
+      s.positions[i] = s.positions[i]! + (bound + gap - lo);
+    return s;
+  }
+
+  /** The two largest pieces of the main body, and each one's single displacement. */
+  function parted(s: SculptSnapshot, start: readonly number[]) {
+    const pieces = piecesIn(s);
+    const sizes = new Map<number, number>();
+    for (const id of pieces) sizes.set(id, (sizes.get(id) ?? 0) + 1);
+    const [a, b] = [...sizes].sort((x, y) => y[1] - x[1]);
+    const groups = [a![0], b![0]].map((id) =>
+      pieces.flatMap((p, i) => (p === id ? [i] : [])),
+    );
+    const shifts = groups.map((group) => {
+      const first = group[0]!;
+      const d: Vec3 = [0, 1, 2].map(
+        (axis) => s.positions[first * 3 + axis]! - start[first * 3 + axis]!,
+      ) as Vec3;
+      // Rigid: every member moved by exactly this vector.
+      for (const i of group)
+        for (let axis = 0; axis < 3; axis++)
+          expect(s.positions[i * 3 + axis]! - start[i * 3 + axis]!).toBeCloseTo(
+            d[axis]!,
+            9,
+          );
+      return d;
+    });
+    return { groups, shifts };
+  }
+
+  const inRoom = (s: SculptSnapshot): void => {
+    for (let i = 0; i < s.positions.length; i += 3) {
+      expect(Math.abs(s.positions[i]!)).toBeLessThanOrEqual(2.55 + 1e-9);
+      expect(Math.abs(s.positions[i + 2]!)).toBeLessThanOrEqual(2.55 + 1e-9);
+      expect(s.positions[i + 1]!).toBeGreaterThanOrEqual(
+        -1.25 + s.radius * 0.7 - 1e-9,
+      );
+    }
+  };
+
+  it('against the left wall, the free side takes the whole separation', () => {
+    const s = against(0, 0.02);
+    const start = s.positions.slice();
+    const [x] = centreOf(s, body(s));
+    applySculptTool(s, fullStroke(x), 'hard');
+    const { groups, shifts } = parted(s, start);
+    // The piece by the wall can move at most its 0.02; the other moves right.
+    const byWall = shifts.find((d) => d[0] <= 0)!;
+    const free = shifts.find((d) => d[0] > 0)!;
+    expect(-byWall[0]).toBeLessThanOrEqual(0.02 + 1e-9);
+    expect(free[0]).toBeGreaterThan(0);
+    expect(nearest(s, groups[0]!, groups[1]!)).toBeGreaterThan(
+      s.radius * 4.5 - 1e-6,
+    );
+    inRoom(s);
+  });
+
+  it('on the floor, a horizontal cut lifts the top piece the whole way', () => {
+    const s = against(1, 0);
+    const start = s.positions.slice();
+    const [x, y] = centreOf(s, body(s));
+    applySculptTool(
+      s,
+      {
+        kind: 'knife',
+        from: [x - 3, y, 0],
+        to: [x + 3, y, 0],
+        normal: [0, 0, 1],
+        radius: 0.3,
+      },
+      'hard',
+    );
+    const { groups, shifts } = parted(s, start);
+    const bottom = shifts.find((d) => d[1] <= 0)!;
+    expect(bottom[1]).toBeCloseTo(0, 9);
+    expect(shifts.some((d) => d[1] > 0)).toBe(true);
+    expect(nearest(s, groups[0]!, groups[1]!)).toBeGreaterThan(
+      s.radius * 4.5 - 1e-6,
+    );
+    inRoom(s);
+  });
+
+  it('with no room either side, opens the widest gap the room allows, without bending a piece', () => {
+    // A bonded row from wall to wall, a hair inside each.
+    const count = 32;
+    const positions: number[] = [];
+    const bonds: number[] = [];
+    const step = 5.08 / (count - 1);
+    for (let i = 0; i < count; i++) positions.push(-2.54 + i * step, 0, 0);
+    for (let i = 0; i < count - 1; i++) bonds.push(i, i + 1, step, 1);
+    const s = parseSculpture({
+      version: 1,
+      positions,
+      velocities: new Array<number>(count * 3).fill(0),
+      materials: new Array<number>(count).fill(0),
+      temperatures: new Array<number>(count).fill(0.4),
+      fired: new Array<number>(count).fill(0),
+      bonds,
+      radius: 0.1,
+    })!;
+    const start = s.positions.slice();
+    applySculptTool(s, fullStroke(step * 0.5 - 2.54 + 15 * step), 'hard');
+    const { groups } = parted(s, start);
+    // Each half moved its 0.01 to the wall and no more: the gap is the row's
+    // own spacing plus the two hairs, less than the 4.5 r it would want.
+    const gap = nearest(s, groups[0]!, groups[1]!);
+    expect(gap).toBeCloseTo(step + 0.02, 9);
+    expect(gap).toBeLessThan(s.radius * 4.5);
+    inRoom(s);
+  });
+});
