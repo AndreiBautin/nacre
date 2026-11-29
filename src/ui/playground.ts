@@ -107,6 +107,7 @@ const toolView = createSculptToolView(
 let toolStroke:
   { id: number; from: Vec3; last: Vec3; x: number; y: number } | undefined;
 let pending: AbortController | undefined;
+let toolCursor: { x: number; y: number } | undefined;
 let lastSaved = 0;
 const testStatus = element('test-status');
 const undoButton = element<HTMLButtonElement>('sculpt-undo');
@@ -229,6 +230,7 @@ async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
     replaceSculpture(result);
     if (tool.kind !== 'knife') toolView.impact(x, y);
     else toolView.cancel();
+    if (toolCursor) toolView.move(toolCursor.x, toolCursor.y, false);
     testStatus.textContent = 'Keep sculpting, or Undo.';
   } catch {
     if (pending === controller) {
@@ -284,6 +286,7 @@ let elapsed = 0;
 function failure(message: string): void {
   healthy = false;
   cancelTest();
+  toolView.leave();
   entry.failed();
   if (stageFailure.enter(message)) log('error', 'gpu_failure');
 }
@@ -382,6 +385,7 @@ function releaseCapture(pointerId: number | undefined): void {
 }
 canvas.addEventListener('pointerdown', (event) => {
   if (pending || !stageFailure.acceptSolverCommand()) return;
+  toolCursor = { x: event.clientX, y: event.clientY };
   if (toolStroke) return;
   if (!pointers.acceptsDown(event.pointerId, event.button)) return;
   if (event.button === 0) {
@@ -457,6 +461,7 @@ canvas.addEventListener('pointerdown', (event) => {
 });
 canvas.addEventListener('pointermove', (event) => {
   if (!stageFailure.acceptSolverCommand()) return;
+  toolCursor = { x: event.clientX, y: event.clientY };
   toolView.move(event.clientX, event.clientY, !!toolStroke);
   if (pending) return;
   if (toolStroke) {
@@ -570,10 +575,12 @@ bindMaterialShortcuts(
   }),
 );
 canvas.addEventListener('pointerleave', () => {
+  toolCursor = undefined;
   toolView.leave();
   pointers.leave();
 });
 window.addEventListener('blur', () => {
+  toolCursor = undefined;
   const held = toolStroke?.id;
   toolStroke = undefined;
   releaseCapture(held);
@@ -596,13 +603,15 @@ reduced.addEventListener('change', () => {
   }
 });
 select(new URL(location.href).searchParams.get('scene') ?? 'slime');
-window.addEventListener('pagehide', () => {
+window.addEventListener('pagehide', (event) => {
   persist();
   cancelTest();
+  if (!event.persisted) toolView.dispose();
 });
 pauseLabel();
 void MaterialRenderer.create(canvas, failure)
   .then((renderer) => {
+    toolView.connectKnife(renderer.device);
     function frame(now: number): void {
       const actualDt = lastFrame
         ? Math.max(0, (now - lastFrame) / 1000)
@@ -645,6 +654,7 @@ void MaterialRenderer.create(canvas, failure)
             geometryDirty = false;
             entry.presented();
           }
+          toolView.frame();
           samples++;
           if (now - lastSaved > 3000 && !pending) {
             persist();

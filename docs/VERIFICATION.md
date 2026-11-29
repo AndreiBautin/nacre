@@ -1,5 +1,27 @@
 # Acceptance evidence
 
+## November 28 rendered sculpting blade
+
+The integrated revision passed `npm run verify`: 209 tests in 24 files,
+including actual blade WGSL compilation/readback and the existing material GPU
+checks. The blade shares the stage device, has a bounded 160-by-210 transparent
+canvas, uses the material renderer's ACES/display response and four subpixel
+samples for the outline, and redraws at most once through the existing stage
+frame. Native captures record rest and both rolled views under `artifacts/knife`.
+
+Fullscreen Chrome on port 4386 showed the pearl/silver blade with a seamless
+dark grip against the Clay scene, with no wooden handle, rivets or opaque canvas
+rectangle. The tip stayed at the end of a real drag; the local cut changed Clay
+and enabled Undo. Undo restored the prior sculpture and the tool hid when moving
+to the controls. The blade remained visible after a cut while the scene was
+paused. The stage showed 1,247 particles and about 60 FPS before pausing.
+
+The blade is shaded three-dimensional geometry in a transparent overlay, not an
+object in the world's depth buffer. Cutting still uses the existing bounded
+stroke proxy. High-DPI sharpness, mobile/touch and device-loss acceptance remain
+unchecked. This is local desktop evidence; publication provenance and the final
+public refresh belong to the external control receipt.
+
 ## November 28 single materials and direct tools
 
 The integrated code passed `npm run verify`: 206 tests in 23 files, strict

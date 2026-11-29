@@ -33,3 +33,8 @@
 - Slime uses elastic particle physics while playing, including on startup. Pause holds its actual particles still. Other animated finishes use shading. Never auto-orbit the camera; frozen anchors stay exact. Keep legacy material indices stable.
 
 - Slime idle motion uses weak, localized physical impulses after the user requested continued subtle motion. Never scale, rotate, or displace the whole body procedurally. With idle stirring disabled, supplied energy must decay naturally. Keep the material viscous and translucent.
+
+- The sculpting blade is a shaded WebGPU tool on the stage's existing device.
+  Keep its display tone aligned with the material stage, its tip at the pointer,
+  and its dirty draw in the existing frame loop. Do not restore the illustrated
+  wooden-handle cursor or create another GPU device/animation loop for the tool.

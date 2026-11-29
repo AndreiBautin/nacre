@@ -100,6 +100,12 @@ test('the blade is a bounded transparent silhouette and tilt keeps the tip', asy
   const body = opaque(rest);
   expect(body).toBeGreaterThan(500);
   expect(body).toBeLessThan(width * 48);
+  // The blade should read under the stage's display tone curve, rather than
+  // becoming an unlit grey sliver against the near-black background.
+  let highlights = 0;
+  for (let i = 0; i < rest.length; i += 4)
+    if (rest[i + 3]! > 200 && rest[i]! > 170) highlights++;
+  expect(highlights).toBeGreaterThan(80);
   for (let y = 0; y < 12; y++) {
     for (let x = 0; x < width; x++) {
       expect(alphaAt(rest, x, y)).toBeLessThan(8);

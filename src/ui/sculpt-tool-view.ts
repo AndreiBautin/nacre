@@ -7,7 +7,8 @@ import { KnifeRenderer } from '../platform/knife-renderer';
  * it aims at. Presentation only — pointer-events none, no listeners on the
  * page, no timers. The knife is a small transparent WebGPU canvas drawn by
  * platform/knife-renderer on the playground's own device (`connectKnife`),
- * redrawn only when it moves or is equipped, never on a loop. The
+ * marked dirty by tool changes and flushed by the stage's existing frame,
+ * at most once per frame, with no loop of its own. The
  * playground calls in: `move` as the pointer moves,
  * `launch` when a throw is sent, `impact` only once the backend has said
  * the throw landed, `cancel` when it did not. Everything moving is a CSS
@@ -31,6 +32,8 @@ export interface SculptToolView {
    * borrowed: dispose() releases the knife's resources, never the device.
    */
   connectKnife(device: GPUDevice): void;
+  /** Flush a dirty blade at most once through the host's existing frame loop. */
+  frame(): void;
 }
 
 /** The knife canvas, in CSS pixels, and where its tip is drawn in it. */
@@ -148,6 +151,7 @@ export function createSculptToolView(
   blade.height = KNIFE_CANVAS.height;
   knife.append(blade);
   let renderer: KnifeRenderer | undefined;
+  let knifeDirty = false;
 
   const aim = div('sculpt-tool-aim');
   const orb = div('sculpt-tool-orb');
@@ -205,7 +209,7 @@ export function createSculptToolView(
   // The blade is drawn only when it is shown and something about it changed.
   const drawKnife = (): void => {
     if (renderer === undefined || knife.hidden) return;
-    renderer.draw(reducedMotion ? 0 : tilt, cutting);
+    knifeDirty = true;
   };
 
   const show = (): void => {
@@ -332,6 +336,12 @@ export function createSculptToolView(
       // Throws to the caller, which owns the failure path.
       renderer = KnifeRenderer.forCanvas(device, blade);
       drawKnife();
+    },
+    frame() {
+      if (disposed || !knifeDirty || knife.hidden || renderer === undefined)
+        return;
+      renderer.draw(reducedMotion ? 0 : tilt, cutting);
+      knifeDirty = false;
     },
   };
 }

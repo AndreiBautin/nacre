@@ -7,12 +7,12 @@ const TILT_LIMIT = 0.65;
 export class KnifeRenderer {
   private readonly device: GPUDevice;
   private readonly target: RenderTarget;
-  private readonly format: GPUTextureFormat;
   private readonly pipeline: GPURenderPipeline;
   private readonly uniform: GPUBuffer;
   private readonly bind: GPUBindGroup;
   private readonly bytes = new Float32Array(4);
   private disposed = false;
+  private context: GPUCanvasContext | undefined;
 
   constructor(
     device: GPUDevice,
@@ -21,7 +21,6 @@ export class KnifeRenderer {
   ) {
     this.device = device;
     this.target = target;
-    this.format = format;
     const module = device.createShaderModule({
       code: knifeShader,
       label: 'nacre-knife',
@@ -85,7 +84,9 @@ export class KnifeRenderer {
       },
       getCurrentTexture: () => context.getCurrentTexture(),
     };
-    return new KnifeRenderer(device, target, format);
+    const renderer = new KnifeRenderer(device, target, format);
+    renderer.context = context;
+    return renderer;
   }
 
   draw(tilt: number, cutting: boolean): void {
@@ -118,5 +119,7 @@ export class KnifeRenderer {
     if (this.disposed) return;
     this.disposed = true;
     this.uniform.destroy();
+    this.context?.unconfigure();
+    this.context = undefined;
   }
 }

@@ -50,12 +50,12 @@ fn section(y: f32) -> Section {
   if (y <= blade) {
     let t = clamp(y / blade, 0.0, 1.0);
     let peak = sin(pow(t, 0.72) * 3.14159265);
-    let hw = max(2.3 * t + 8.6 * peak * (1.0 - 0.55 * smoothstep(0.55, 1.0, t)), 0.04);
+    let hw = max(8.2 * t + 7.0 * peak * (1.0 - 0.35 * smoothstep(0.55, 1.0, t)), 0.04);
     let ht = max((0.4 + 2.5 * peak) * smoothstep(0.0, 0.08, t), 0.05);
     return Section(hw, ht, 0.0);
   }
   let t = clamp((y - blade) / 52.0, 0.0, 1.0);
-  let hw = max(mix(2.3, 4.5, smoothstep(0.0, 0.36, t)) * (1.0 - 0.4 * smoothstep(0.62, 1.0, t)), 0.04);
+  let hw = max(mix(8.2, 6.5, smoothstep(0.0, 0.36, t)) * (1.0 - 0.25 * smoothstep(0.62, 1.0, t)), 0.04);
   let ht = max(mix(1.25, 3.05, smoothstep(0.0, 0.36, t)) * (1.0 - 0.2 * t), 0.05);
   return Section(hw, ht, smoothstep(0.0, 0.18, t));
 }
@@ -115,9 +115,14 @@ fn gradient(p: vec3f) -> vec3f {
   return normalize(vec3f(dx, dy, dz));
 }
 
-@fragment
-fn fragment(@location(0) _uv: vec2f, @builtin(position) coord: vec4f) -> @location(0) vec4f {
-  let local = vec2f(coord.x - u.resolution.x * 0.5, coord.y - 12.0);
+// The same ACES fit and display encoding as material-shaders.ts: tool and
+// sculpture must share an exposure response, not look like separate artwork.
+fn displayTone(c: vec3f) -> vec3f {
+  let v = max(c, vec3f(0.0));
+  return pow(clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), vec3f(0.0), vec3f(1.0)), vec3f(1.0 / 2.2));
+}
+
+fn shade(local: vec2f) -> vec4f {
   if (local.y < 0.0 || local.y > 172.0 || abs(local.x) > 16.0) {
     return vec4f(0.0);
   }
@@ -163,10 +168,23 @@ fn fragment(@location(0) _uv: vec2f, @builtin(position) coord: vec4f) -> @locati
   let ao = clamp(0.5 + 0.5 * smoothstep(0.0, shape.ht, shape.ht - abs(at.z)), 0.28, 1.0);
   var color = mix(silver, grip_color, shape.grip);
   color = color * (0.1 + 0.95 * lambert + 0.18 * soft) * bevel * ao;
-  color = color * (1.0 - 0.55 * edge) + env * (0.2 + 0.08 * (1.0 - shape.grip));
+  color = color * (1.0 - 0.55 * edge) + env * mix(0.28, 0.025, shape.grip);
   color += pearl * spec * (0.7 + u.cutting * 0.05) + sage * broad * 0.22;
-  let coverage = clamp(1.15 - abs(local.y) * 0.0, 0.0, 1.0);
-  let rgb = min(color, vec3f(0.92)) * coverage;
-  return vec4f(rgb, coverage);
+  let reflected = reflect(-view, n);
+  let stripOffset = (reflected.x + 0.22) / 0.28;
+  let studioStrip = exp(-stripOffset * stripOffset) * smoothstep(-0.3, 0.7, reflected.z);
+  color += pearl * studioStrip * 0.32 * (1.0 - shape.grip);
+  return vec4f(displayTone(color), 1.0);
+}
+
+@fragment
+fn fragment(@location(0) _uv: vec2f, @builtin(position) coord: vec4f) -> @location(0) vec4f {
+  let local = vec2f(coord.x - u.resolution.x * 0.5, coord.y - 12.0);
+  // Four subpixel samples preserve the fine bevel and a premultiplied outline
+  // without increasing the fixed canvas allocation.
+  return 0.25 * (shade(local + vec2f(-0.25, -0.25))
+    + shade(local + vec2f(0.25, -0.25))
+    + shade(local + vec2f(-0.25, 0.25))
+    + shade(local + vec2f(0.25, 0.25)));
 }
 `;

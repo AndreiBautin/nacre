@@ -1,5 +1,13 @@
 # Testing
 
+`knife-renderer.test.ts` executes the real blade WGSL on native WebGPU. Readback
+protects transparent surroundings, bounded silhouette, visible highlights,
+fixed tip alignment under roll, changed shading and safe draws after disposal.
+It saves rest/tilt PNGs under `artifacts/knife` for visual review. Pointer helpers
+cover bounded roll and reduced-motion behavior. These checks do not judge beauty
+or certify high-DPI sharpness; actual tool use is reviewed separately in Chrome.
+The tool uses the stage device and redraws through its existing frame callback.
+
 The single-material revision adds `material-workspaces.test.ts`: independent
 homogeneous state, saved damage/temperature/fired progress, invalid cross-material
 saves, corrupt/blocked storage, and preservation of the earlier mixed key.

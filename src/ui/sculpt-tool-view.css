@@ -33,7 +33,7 @@
   height: 0;
   transform-origin: 0 0;
 }
-.sculpt-tool-knife-canvas {
+.playground .sculpt-tool-knife-canvas {
   position: absolute;
   left: -80px;
   top: -12px;
