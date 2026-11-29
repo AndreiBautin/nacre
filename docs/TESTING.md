@@ -183,6 +183,15 @@ gravity, hidden input and isolation from the hand/pull operation. Native preview
 checks cover both brushes and one Undo per stroke on paused Clay. Final public
 acceptance is recorded separately in the control receipt.
 
+## Move and surface building
+
+Frame-composition tests keep Move on the original grab interaction and verify
+that Sculpt maps ordinary contact to raise and Shift contact to carve, with the
+outward camera direction and no grab or gravity pass while paused. Changing the
+modifier on a stationary contact changes the next brush sample. Domain tests
+check the resulting local bulge/dent, falloff, unchanged remote matter, bounded
+positions and retained edits. Native browser checks are recorded separately.
+
 ## Deliberately not tested
 
 CSS layout and the playground's inline pointer handlers are checked through

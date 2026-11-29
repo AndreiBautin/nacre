@@ -1,5 +1,13 @@
 # Current direction: NACRE
 
+## Latest direction: separate Move and Sculpt
+
+Move is the default tool and retains the former grab/pull behavior. Sculpt is a
+separate continuous brush that raises existing material outward; Shift presses
+inward. The toolbar is Move, Sculpt, Knife, Smooth. Keep per-stroke Undo, local
+saves, the normal pointer and minimal balanced controls. Pinch remains rejected.
+This supersedes the three-tool palette below without restoring Pinch.
+
 ## Latest correction: remove Pinch
 
 The approved visible toolkit is Sculpt, Knife and Smooth. The user rejected

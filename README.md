@@ -1,7 +1,9 @@
 # NACRE
 
-Pick Slime, Clay or Ice and work with one material at a time. Pull it with
-Sculpt, slice it with Knife, or soften bumps with Smooth.
+Pick Slime, Clay or Ice and work with one material at a time. Move is selected
+by default: drag to grab and reposition a patch. Sculpt builds the surface
+outward; hold Shift while brushing to press inward. Knife slices it and Smooth
+softens bumps. Sculpt reshapes existing material rather than adding particles.
 No login; each material autosaves independently in this browser. One Undo step
 restores a complete stroke.
 

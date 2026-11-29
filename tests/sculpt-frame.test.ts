@@ -80,3 +80,59 @@ test('a hidden pointer never edits or advances physics', () => {
   expect(engine.brush).not.toHaveBeenCalled();
   expect(engine.step).not.toHaveBeenCalled();
 });
+
+test('Move keeps the original grab interaction and never becomes a brush', () => {
+  const pointers = createMaterialPointer();
+  pointers.down(sample);
+  const engine = { brush: vi.fn(() => true), step: vi.fn() };
+  advanceSculptFrame(engine, pointers, 'move', false, 1 / 60, normal);
+  expect(engine.brush).not.toHaveBeenCalled();
+  expect(engine.step).toHaveBeenCalledWith(
+    1 / 60,
+    expect.objectContaining({ point: [0, 0, 0], phase: 'start' }),
+  );
+});
+
+test.each([false, true])(
+  'Sculpt routes Shift=%s to the correct surface direction',
+  (shiftKey) => {
+    const pointers = createMaterialPointer();
+    pointers.down({ ...sample, shiftKey });
+    const engine = { brush: vi.fn(() => true), step: vi.fn() };
+    const cameraForward: [number, number, number] = [0.6, 0.48, 0.64];
+    expect(
+      advanceSculptFrame(
+        engine,
+        pointers,
+        'sculpt',
+        true,
+        1 / 60,
+        cameraForward,
+      ),
+    ).toBe(true);
+    expect(engine.brush).toHaveBeenCalledWith(
+      {
+        kind: shiftKey ? 'carve' : 'raise',
+        point: [0, 0, 0],
+        normal: [-0.6, -0.48, -0.64],
+        radius: 0.65,
+      },
+      1 / 60,
+    );
+    expect(engine.step).not.toHaveBeenCalled();
+  },
+);
+
+test('Sculpt changes direction when the Shift modifier changes during a stroke', () => {
+  const pointers = createMaterialPointer();
+  pointers.down(sample);
+  const engine = { brush: vi.fn(() => true), step: vi.fn() };
+  advanceSculptFrame(engine, pointers, 'sculpt', true, 1 / 60, normal);
+  engine.brush.mockClear();
+  pointers.contactMove({ ...sample, shiftKey: true });
+  advanceSculptFrame(engine, pointers, 'sculpt', true, 1 / 60, normal);
+  expect(engine.brush).toHaveBeenCalledWith(
+    expect.objectContaining({ kind: 'carve', point: [0, 0, 0] }),
+    1 / 60,
+  );
+});

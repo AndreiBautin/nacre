@@ -1,5 +1,14 @@
 # Acceptance evidence
 
+## Separate Move and Sculpt
+
+Move retains the former grab/pull operation and is the page-load default. The
+new Sculpt brush raises local existing material toward the viewer, with Shift
+pressing inward; the smooth falloff changes the surface profile. It does not
+add or delete particles. The brush uses the existing local rest-length, Undo
+and per-material save path. Final integrated gate, native checks and publication
+are recorded in the control receipt after completion.
+
 ## Sculpting toolkit
 
 The main toolbar now offers Sculpt, Knife, Pinch and Smooth. Pinch gathers local

@@ -50,8 +50,11 @@
   local. Preserve internal piece shape, matter, saves and Undo. Slime may rejoin
   when the separated surfaces are deliberately brought back into contact.
 
-- The latest approved main toolkit is Sculpt, Knife and Smooth. Pinch was
+- The latest approved main toolkit is Move (default), Sculpt, Knife and Smooth. Pinch was
   rejected after use and must not return to the main UI. Smooth is a continuous
   local particle/bond edit, not a thermal action or canned effect. Preserve the old thermal API and projectile modules outside the main
   UI import graph. Brush contact must not also invoke the hand/pull interaction.
   Manual brush edits work while paused; one Undo checkpoint covers each stroke.
+- Move keeps the original weighted grab/pull and is selected on every page load.
+  Sculpt is a separate local surface brush: raise outward, Shift to press inward.
+  Never relabel the Move operation as Sculpt or bring back the rejected Pinch UI.

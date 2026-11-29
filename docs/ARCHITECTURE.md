@@ -23,17 +23,24 @@ two injected frame callbacks so serialization no longer blocks the first edited
 frame. Workspace switches, Undo, hiding and page exit flush immediately and
 invalidate stale callbacks. Browser saves remain the durable source of truth.
 
-`core/sculpt-brush.ts` implements Pinch and Smooth as local particle edits.
+`core/sculpt-brush.ts` implements raising, carving and smoothing as local particle
+edits, retaining the rejected Pinch implementation only internally. Move uses the
+original weighted grab through `PhysicalSculpture.step`. It is selected on load.
+The separate Sculpt tool maps primary contact to `raise` and Shift contact to
+`carve` in `ui/sculpt-frame.ts`. The adapter reverses the camera-forward vector to
+supply the core's outward direction. A brush's falloff shapes a local bulge or
+dent rather than translating the whole selected patch. It reshapes existing
+particles; it does not create matter or perform a volumetric boolean carve.
 `PhysicalSculpture.brush` refreshes the same particle frame used by the renderer.
 The main UI feeds held pointer contacts into that brush API, then runs ordinary
-physics separately; brush contact never also becomes the Sculpt pull operation.
+physics separately; brush contact never also becomes the Move pull operation.
 One pre-stroke checkpoint and the existing per-material save path retain edits.
 Explicit brush strokes work while paused; gravity remains paused. Releasing,
 changing tools, switching materials or leaving the page ends the owned stroke.
 
 The older fire/frost service, protocol and projectile-view modules remain in
 source and tests for compatibility. They are outside the main playground import
-graph. The main toolbar exposes Sculpt, Knife and Smooth. Pinch was removed
+graph. The main toolbar exposes Move, Sculpt, Knife and Smooth. Pinch was removed
 from the UI after user review; its core implementation and tests remain internal.
 Cutting keeps the normal mouse pointer with no overlay, stroke line, trail or
 knife model, even during a drag. Geometry and physics own the resulting

@@ -33,14 +33,14 @@ import {
   guardSimulationCommands,
 } from './playground-failure';
 import { createPlaygroundEntry } from './playground-entry';
-import { createMaterialPointer } from './playground-input';
+import { createMaterialPointer, type PointerSample } from './playground-input';
 import { advanceSculptFrame } from './sculpt-frame';
 import { MaterialRenderer } from '../platform/material-renderer';
 import { runtime } from '../platform/runtime';
 import { createLogger } from '../platform/logger';
 import { environment, parseConfig } from '../platform/config';
 
-type EquippedTool = 'hand' | 'knife' | 'smooth';
+type EquippedTool = 'move' | 'sculpt' | 'knife' | 'smooth';
 
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing application mount.');
@@ -54,7 +54,7 @@ root.innerHTML = `<main class="playground" aria-label="NACRE material playground
   <header class="playground-header"><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio" title="Back to portfolio"></a><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
-  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['hand', 'knife', 'smooth'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'hand'}">${{ hand: 'Sculpt', knife: 'Knife', smooth: 'Smooth' }[tool]}</button>`).join('')}</div><div class="test-options"><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
+  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['move', 'sculpt', 'knife', 'smooth'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'move'}">${{ move: 'Move', sculpt: 'Sculpt', knife: 'Knife', smooth: 'Smooth' }[tool]}</button>`).join('')}</div><div class="test-options"><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
   <nav class="material-dock" aria-label="Materials">${playgroundScenes.map((scene, index) => `<button type="button" data-material="${scene.id}" title="${scene.name} (${index + 1})" aria-pressed="false"><span>${scene.name}</span><small>${materialHints[scene.id]}</small></button>`).join('')}</nav>
   <div class="playground-status" id="material-status" role="status">CONNECTING TO GPU</div>
   <a class="playground-help" href="./?studio=legacy">SCULPTURE ARCHIVE ↗</a>
@@ -103,8 +103,9 @@ const workspaces = new Map<WorkspaceMaterial, SculptSnapshot>([
 const histories = new Map<WorkspaceMaterial, SculptHistory>();
 let undo = new SculptHistory();
 histories.set(material, undo);
-let equipped: EquippedTool = 'hand';
+let equipped: EquippedTool = 'move';
 let toolStroke: { id: number; from: { x: number; y: number } } | undefined;
+let brushSample: PointerSample | undefined;
 let lastSaved = 0;
 const testStatus = element('test-status');
 const undoButton = element<HTMLButtonElement>('sculpt-undo');
@@ -112,6 +113,7 @@ const testButtons = [
   ...root.querySelectorAll<HTMLButtonElement>('[data-tool]'),
 ];
 function cancelTools(): void {
+  brushSample = undefined;
   const held = toolStroke?.id;
   toolStroke = undefined;
   releaseCapture(held);
@@ -178,11 +180,13 @@ for (const button of testButtons)
     hint.textContent = toolHint();
   });
 function toolHint(): string {
-  return equipped === 'hand'
-    ? 'Drag to sculpt · Right-drag to orbit'
-    : equipped === 'knife'
-      ? 'Drag to slice'
-      : 'Brush to soften bumps and blend the surface';
+  return equipped === 'move'
+    ? 'Drag to move material · Right-drag to orbit'
+    : equipped === 'sculpt'
+      ? 'Brush to build up \u00b7 Shift to press inward'
+      : equipped === 'knife'
+        ? 'Drag to slice'
+        : 'Brush to soften bumps and blend the surface';
 }
 function runKnife(tool: Extract<SculptTool, { kind: 'knife' }>): void {
   if (!stageFailure.acceptSolverCommand()) return;
@@ -199,7 +203,7 @@ function runKnife(tool: Extract<SculptTool, { kind: 'knife' }>): void {
   testStatus.textContent = 'Keep sculpting, or Undo.';
 }
 function isBrush(): boolean {
-  return equipped === 'smooth';
+  return equipped === 'sculpt' || equipped === 'smooth';
 }
 function markBrushChange(changed: boolean): void {
   if (!changed) return;
@@ -224,6 +228,7 @@ function finishBrush(pointerId?: number): void {
   if (!isBrush()) return;
   const held = pointers.end(pointerId);
   applyBrushes(1 / 60);
+  brushSample = undefined;
   releaseCapture(held);
   engine.release();
 }
@@ -408,14 +413,16 @@ canvas.addEventListener('pointerdown', (event) => {
     }
     checkpoint();
   }
-  const result = pointers.down({
+  const sample: PointerSample = {
     pointerId: event.pointerId,
     button: event.button,
     shiftKey: event.shiftKey,
     clientX: event.clientX,
     clientY: event.clientY,
     point: event.button === 0 ? pointer(event) : [0, 0, 0],
-  });
+  };
+  const result = pointers.down(sample);
+  if (result.capture && event.button === 0 && isBrush()) brushSample = sample;
   if (result.capture) canvas.setPointerCapture(result.pointerId);
 });
 canvas.addEventListener('pointermove', (event) => {
@@ -436,15 +443,32 @@ canvas.addEventListener('pointermove', (event) => {
     );
     return;
   }
-  pointers.contactMove({
+  const sample: PointerSample = {
     pointerId: event.pointerId,
     button: event.button,
     shiftKey: event.shiftKey,
     clientX: event.clientX,
     clientY: event.clientY,
     point: pointer(event),
-  });
+  };
+  if (isBrush()) brushSample = sample;
+  pointers.contactMove(sample);
 });
+// Shift changes a held sculpting brush even without another mouse movement.
+function sculptModifier(event: KeyboardEvent): void {
+  if (
+    event.key !== 'Shift' ||
+    equipped !== 'sculpt' ||
+    !pointers.dragging ||
+    !brushSample ||
+    !stageFailure.acceptSolverCommand()
+  )
+    return;
+  brushSample = { ...brushSample, shiftKey: event.type === 'keydown' };
+  pointers.contactMove(brushSample);
+}
+window.addEventListener('keydown', sculptModifier);
+window.addEventListener('keyup', sculptModifier);
 function release(event: PointerEvent): void {
   const stroke = toolStroke;
   if (stroke?.id === event.pointerId) {
