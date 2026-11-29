@@ -1,5 +1,11 @@
 # Acceptance evidence
 
+## Latest November 28 correction: no cutting trace
+
+The user rejected the drag line too. The cutting overlay and its SVG are removed
+entirely; the normal pointer remains visible and real physical cutting is
+unchanged. Earlier references to a drag preview below are historical.
+
 ## November 28 normal mouse and through-body cutting
 
 Removed the custom cutting mark and cursor hiding. A faint straight line appears

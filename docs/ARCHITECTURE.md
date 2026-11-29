@@ -18,10 +18,10 @@ tool geometry travels through `platform/sculpt-service.ts` to `server/worker.ts`
 and `core/sculpt-tools.ts`, which modifies only intersecting bonds or an impact
 neighborhood. The response must retain the same particle count and identities.
 Simulation pauses during the request; a copied checkpoint precedes adoption.
-`ui/sculpt-tool-view.ts` supplies a faint straight stroke only during a drag,
-plus projectile and confirmed impact feedback. The normal mouse pointer remains
-visible, with no cutting mark or knife model at rest. The line previews the
-press-to-release slice; geometry and physics own the resulting separation. The former GPU blade in
+`ui/sculpt-tool-view.ts` supplies projectile and confirmed impact feedback.
+Cutting keeps the normal mouse pointer with no overlay, stroke line, trail or
+knife model, even during a drag. Geometry and physics own the resulting
+press-to-release separation. The former GPU blade in
 `platform/knife-renderer.ts` and `platform/knife-shader.ts` remains preserved and
 tested, but is no longer imported by the playground or allocated at runtime.
 The finite stroke is extruded parallel to the mean view, rather than fanned from

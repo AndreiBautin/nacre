@@ -25,21 +25,6 @@
   will-change: transform;
 }
 
-.sculpt-tool-trail {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.sculpt-tool-trail polyline {
-  fill: none;
-  stroke: rgb(204 222 211 / 55%);
-  stroke-width: 1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Fire and frost: an aim ring at the pointer and an orb held beside it. */
 .sculpt-tool-aim {
   width: 0;

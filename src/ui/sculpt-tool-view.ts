@@ -1,8 +1,8 @@
 import './sculpt-tool-view.css';
 
 /**
- * Drag-only cutting feedback and aimed spell feedback over the stage.
- * The native pointer stays visible; only an active stroke adds a faint line.
+ * Aimed spell feedback over the stage.
+ * Cutting uses the native pointer without any overlay or pointer trail.
  * Presentation only: pointer-events none, no page listeners or timers.
  * The playground calls in: `move` as the pointer moves,
  * `launch` when a throw is sent, `impact` only once the backend has said
@@ -99,16 +99,6 @@ export function flightMs(from: Point, to: Point): number {
   return Math.round(Math.min(520, Math.max(160, 150 + d * 0.45)));
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
-const svg = <K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attributes: Readonly<Record<string, string>>,
-): SVGElementTagNameMap[K] => {
-  const node = document.createElementNS(SVG, tag);
-  for (const [name, value] of Object.entries(attributes))
-    node.setAttribute(name, value);
-  return node;
-};
 const div = (className: string): HTMLDivElement => {
   const node = document.createElement('div');
   node.className = className;
@@ -127,10 +117,6 @@ export function createSculptToolView(
   root.setAttribute('aria-hidden', 'true');
   if (reducedMotion) root.classList.add('sculpt-tool-reduced');
 
-  const trailArt = svg('svg', { class: 'sculpt-tool-trail' });
-  const trailLine = svg('polyline', { points: '' });
-  trailArt.append(trailLine);
-
   const aim = div('sculpt-tool-aim');
   const orb = div('sculpt-tool-orb');
   orb.append(div('sculpt-tool-orb-core'));
@@ -139,12 +125,11 @@ export function createSculptToolView(
   const burst = div('sculpt-tool-burst');
   for (let k = 0; k < 6; k += 1) burst.append(div('sculpt-tool-spark'));
 
-  root.append(trailArt, burst, projectile, aim, orb);
+  root.append(burst, projectile, aim, orb);
   host.append(root);
 
   let tool: EquippedTool = 'hand';
   let at: Point | undefined;
-  let trail: readonly Point[] = [];
   let disposed = false;
 
   const local = (x: number, y: number): Point => {
@@ -159,10 +144,6 @@ export function createSculptToolView(
   });
   const place = (node: HTMLElement, p: Point, extra = ''): void => {
     node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)${extra}`;
-  };
-  const clearTrail = (): void => {
-    trail = [];
-    trailLine.setAttribute('points', '');
   };
   // Restart a CSS animation on an element the same frame it is retriggered.
   const replay = (node: HTMLElement, className: string): void => {
@@ -194,22 +175,16 @@ export function createSculptToolView(
     equip(next) {
       if (disposed || next === tool) return;
       tool = next;
-      clearTrail();
       // A throw in flight belongs to the tool that threw it.
       stopProjectile();
       stopBurst();
       show();
     },
-    move(x, y, active) {
+    move(x, y) {
       if (disposed || !finite(x, y)) return;
       const p = local(x, y);
       at = p;
-      if (tool === 'knife') {
-        if (active) {
-          trail = trail.length === 0 ? [p] : [trail[0]!, p];
-          trailLine.setAttribute('points', trailAttribute(trail));
-        } else if (trail.length > 0) clearTrail();
-      } else if (tool === 'fire' || tool === 'frost') {
+      if (tool === 'fire' || tool === 'frost') {
         place(aim, p);
         place(orb, heldOrb());
       }
@@ -218,7 +193,6 @@ export function createSculptToolView(
     leave() {
       if (disposed) return;
       at = undefined;
-      clearTrail();
       show();
     },
     launch(x, y) {
@@ -265,7 +239,6 @@ export function createSculptToolView(
       if (disposed) return;
       stopProjectile();
       stopBurst();
-      clearTrail();
       // Hidden until the pointer moves again; the next move redraws it.
       at = undefined;
       show();

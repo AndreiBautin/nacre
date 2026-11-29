@@ -34,8 +34,8 @@
 
 - Slime idle motion uses weak, localized physical impulses after the user requested continued subtle motion. Never scale, rotate, or displace the whole body procedurally. With idle stirring disabled, supplied energy must decay naturally. Keep the material viscous and translucent.
 
-- The latest knife direction uses the normal mouse pointer, with a faint straight
-  stroke only during a drag. No custom cursor or knife model. Screen endpoints
+- The latest knife direction uses the normal mouse pointer, without a cutting line
+  or trail, including during a drag. No custom cursor or knife model. Screen endpoints
   project through the actual sculpture bounds; cutting sweeps through its depth
   while remaining bounded along the stroke. Keep the former GPU blade modules
   and tests preserved outside the main UI import graph.
