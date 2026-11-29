@@ -167,6 +167,8 @@ const CLAY_DAMPING = 3;
  */
 const CLAY_GRIP = 12;
 const CLAY_CARRY = 0.7;
+/** Extra hand friction suppresses overshoot while actually gripping clay. */
+const CLAY_HAND_DAMPING = 18;
 const CLAY_WORK_YIELD = 0.03;
 const CLAY_WORK_CREEP = 0.5;
 const softClay = (s: SculptSnapshot, i: number): boolean =>
@@ -469,7 +471,10 @@ export class PhysicalSculpture {
       for (let i = 0; i < s.materials.length; i++) {
         // Only soft clay is damped further; every other material keeps
         // exactly the factors it had.
-        const drag = softClay(s, i) ? clayDrag : 1;
+        const drag = softClay(s, i)
+          ? clayDrag *
+            (working ? Math.exp(-CLAY_HAND_DAMPING * this.grabbed[i]! * dt) : 1)
+          : 1;
         for (let axis = 0; axis < 3; axis++) {
           const k = i * 3 + axis;
           const onFloor = p[i * 3 + 1]! < FLOOR + s.radius * 0.75;

@@ -73,5 +73,9 @@
   UI import graph. Brush contact must not also invoke the hand/pull interaction.
   Manual brush edits work while paused; one Undo checkpoint covers each stroke.
 - Move keeps the original weighted grab/pull and is selected on every page load.
+  Clay must offer distinctly heavier resistance than Slime to the same brief
+  pull while remaining movable under sustained work. Do not approximate this
+  with input delay, more gravity or globally weaker pointer controls. Preserve
+  the Slime and Ice paths and the knife's existing material-specific contact.
   Sculpt is a separate local surface brush: raise outward, Shift to press inward.
   Never relabel the Move operation as Sculpt or bring back the rejected Pinch UI.

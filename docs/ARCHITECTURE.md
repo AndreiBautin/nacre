@@ -28,6 +28,13 @@ rest lengths, while the knife keeps its existing progressive cut path. Clay
 uses the same gravity and snapshot/save format. The retained standalone
 `core/materials/clay.ts` and `soft-body.ts` implementations remain unchanged.
 
+Move applies a bounded time-based follow rate specifically to soft clay. It
+feeds less grip displacement into momentum and adds friction in proportion to
+the actual grip weight while held. Worked clay bonds adopt their new lengths
+more readily, so sustained pulling molds rather than storing elastic recoil.
+The friction ends on release; untouched clay settling, Slime, Ice and brushes
+retain their existing behavior. No input samples are delayed or replayed.
+
 A tool choice only equips. `core/cut-stroke.ts` projects the press and current
 pointer positions onto a camera-facing plane through the press-time sculpture
 bounds; the mean pointer-ray direction keeps the blade in the true perspective

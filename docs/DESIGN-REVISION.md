@@ -1,5 +1,13 @@
 # Current direction: NACRE
 
+## Latest correction: heavy clay interaction
+
+Clay should feel dense in the hand compared with Slime. Firmer settling alone
+does not establish that contrast: a quick pull should move clay less, sustained
+work should still mold it, and release should settle without a rubbery fling.
+Keep input immediate; do not simulate weight with a delayed gesture or a cursor
+effect. Preserve the approved toolkit, cut response, saved work and other materials.
+
 ## Latest correction: firmer clay
 
 Clay should have more body: hold its form while settling, then yield under

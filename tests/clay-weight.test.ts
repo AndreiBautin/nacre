@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { createMaterialSculpture } from '../src/core/material-workspaces';
 import type { MaterialInteraction } from '../src/core/materials/types';
 import {
   parseSculpture,
@@ -65,19 +66,6 @@ function centroidX(positions: readonly number[]): number {
   return x / count;
 }
 
-function meanShift(from: readonly number[], to: readonly number[]): number {
-  const count = from.length / 3;
-  let sum = 0;
-  for (let i = 0; i < count; i++) {
-    sum += Math.hypot(
-      to[i * 3]! - from[i * 3]!,
-      to[i * 3 + 1]! - from[i * 3 + 1]!,
-      to[i * 3 + 2]! - from[i * 3 + 2]!,
-    );
-  }
-  return sum / count;
-}
-
 function tug(
   material: number,
   frames: number,
@@ -113,11 +101,47 @@ function tug(
 }
 
 describe('clay is heavier than slime under the same hand', () => {
+  it('a broad grip carries the actual workspace without a release fling', () => {
+    const state = createMaterialSculpture('clay');
+    const engine = new PhysicalSculpture(state);
+    const center = [0, 1, 2].map(
+      (axis) =>
+        state.positions
+          .filter((_, index) => index % 3 === axis)
+          .reduce((sum, value) => sum + value, 0) / state.materials.length,
+    );
+    const origin = center[0]!;
+    let grip: MaterialInteraction = {
+      point: [origin, center[1]!, center[2]!],
+      delta: [0, 0, 0],
+      radius: 1.5,
+      strength: 1,
+      mode: 'primary',
+      phase: 'start',
+    };
+    engine.step(DT, grip);
+    grip = {
+      ...grip,
+      point: [origin + 0.65, center[1]!, center[2]!],
+      phase: 'move',
+    };
+    for (let frame = 0; frame < 30; frame++) engine.step(DT, grip);
+    const carried = centroidX(state.positions);
+    expect(carried - origin).toBeGreaterThan(0.5);
+    expect(carried - origin).toBeLessThan(0.75);
+    engine.step(DT, { ...grip, phase: 'end' });
+    const released = centroidX(state.positions);
+    for (let frame = 0; frame < 60; frame++) engine.step(DT);
+    expect(Math.abs(centroidX(state.positions) - released)).toBeLessThan(0.03);
+    expect(parseSculpture(state)).toBeDefined();
+  }, 10000);
+
   it('a short tug shifts slime markedly more than clay', () => {
     const clay = tug(1, 4, 0.35);
     const slime = tug(0, 4, 0.35);
-    const clayShift = meanShift(clay.start, clay.engine.state.positions);
-    const slimeShift = meanShift(slime.start, slime.engine.state.positions);
+    // Compare movement along the pull, without counting vertical gravity.
+    const clayShift = clay.atRelease - centroidX(clay.start);
+    const slimeShift = slime.atRelease - centroidX(slime.start);
     expect(slimeShift).toBeGreaterThan(clayShift * 1.8);
   });
 

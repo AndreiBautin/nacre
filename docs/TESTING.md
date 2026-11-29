@@ -194,6 +194,12 @@ positions and retained edits. Native browser checks are recorded separately.
 
 ## Clay firmness
 
+Weight acceptance compares identical geometry under identical pointer input
+across Clay and Slime. Measure the first few frames, sustained movement and
+release separately: a material can hold its resting shape while still responding
+like weightless gel to a tug. A heavier response must remain editable and keep
+saved geometry. These comparisons assess artistic interaction, not calibrated mass.
+
 Firmness checks compare actual settling and retained geometry, rather than
 asserting tuning constants. Deliberate molding, brush edits and cutting must
 remain functional; material identity, thermal state and valid bounds must be

@@ -1,5 +1,15 @@
 # Acceptance evidence
 
+## Heavy clay interaction
+
+On the preceding release (653fe0a), identical 1247-particle geometry and a
+0.65-unit pointer step moved the Clay centroid by 0.161 units in the first frame
+and 0.617 after three, compared with Slime's 0.161 and 0.627. This near-identical
+initial response explains why better settling did not yet establish weight.
+The next correction must show a distinct quick-tug response and useful sustained
+manipulation. Actual measurements, integrated checks and native acceptance are
+recorded with the published commit in the external control receipt.
+
 ## Clay firmness
 
 Before this correction the untouched 1247-particle Clay seed settled from a
