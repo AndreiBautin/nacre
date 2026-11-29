@@ -239,7 +239,11 @@ function cutKnife(
   // Soft matter meeting across the blade with no bond: an actual pair
   // within weld distance, found through a grid over the swept particles.
   const weld = snapshot.radius * 1.76 + 1e-4;
-  const cells = new Map<string, number[]>();
+  // Cells keyed by number, not string: positions are bounded (±2.8) and a
+  // cell is at least 0.044 wide, so each index fits well inside ±1024.
+  const cells = new Map<number, number[]>();
+  const keyOf = (x: number, y: number, z: number): number =>
+    ((x + 1024) * 2048 + (y + 1024)) * 2048 + (z + 1024);
   const cellOf = (i: number): [number, number, number] => {
     const k = i * 3;
     return [
@@ -253,7 +257,7 @@ function cutKnife(
     if (!swept(places[i]!)) continue;
     slab.push(i);
     const c = cellOf(i);
-    const key = c.join(',');
+    const key = keyOf(c[0], c[1], c[2]);
     const bucket = cells.get(key);
     if (bucket) bucket.push(i);
     else cells.set(key, [i]);
@@ -264,7 +268,7 @@ function cutKnife(
     for (let dx = -1; dx <= 1; dx++)
       for (let dy = -1; dy <= 1; dy++)
         for (let dz = -1; dz <= 1; dz++)
-          for (const j of cells.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
+          for (const j of cells.get(keyOf(cx + dx, cy + dy, cz + dz)) ?? []) {
             if (sign(j) > 0) continue;
             if (length(sub(at(positions, i), at(positions, j))) > weld)
               continue;
@@ -326,10 +330,20 @@ function cutKnife(
     // would leave the room: the solver's own bounds. A side never moves
     // further than that, so no piece is clamped out of shape, and a
     // particle already past a bound is never pushed further past it.
+    // Each side's particles, gathered once; each side's room along each
+    // candidate direction, computed once (the plan search asks repeatedly).
+    const plusMembers: number[] = [];
+    const minusMembers: number[] = [];
+    for (let i = 0; i < count; i++) {
+      if (plus.has(piece[i]!)) plusMembers.push(i);
+      else if (minus.has(piece[i]!)) minusMembers.push(i);
+    }
+    const rooms = new Map<Vec3, number>();
     const roomOf = (u: Vec3, side: ReadonlySet<number>): number => {
+      const known = rooms.get(u);
+      if (known !== undefined) return known;
       let room = Infinity;
-      for (let i = 0; i < count; i++) {
-        if (!side.has(piece[i]!)) continue;
+      for (const i of side === plus ? plusMembers : minusMembers) {
         for (let axis = 0; axis < 3; axis++) {
           const d = u[axis]!;
           if (Math.abs(d) < 1e-12) continue;
@@ -338,7 +352,9 @@ function cutKnife(
           room = Math.min(room, d > 0 ? (WALL - p) / d : (lo - p) / d);
         }
       }
-      return Math.max(0, room);
+      const result = Math.max(0, room);
+      rooms.set(u, result);
+      return result;
     };
     // Directions a side may travel to open the cut. The plane's own normal
     // first; then, for a body pinned by the floor or a wall, its horizontal

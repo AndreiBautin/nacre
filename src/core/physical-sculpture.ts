@@ -26,12 +26,16 @@ const numbers = (
   max: number,
   lo: number,
   hi: number,
-): v is number[] =>
-  Array.isArray(v) &&
-  v.length <= max &&
-  v.every(
-    (n) => typeof n === 'number' && Number.isFinite(n) && n >= lo && n <= hi,
-  );
+): v is number[] => {
+  if (!Array.isArray(v) || v.length > max) return false;
+  // An indexed loop: this runs over every number of every snapshot read.
+  for (let i = 0; i < v.length; i++) {
+    const n: unknown = v[i];
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < lo || n > hi)
+      return false;
+  }
+  return true;
+};
 
 /** Copy at the browser/server trust boundary; never retain untrusted arrays. */
 export function parseSculpture(input: unknown): SculptSnapshot | undefined {
@@ -64,13 +68,13 @@ export function parseSculpture(input: unknown): SculptSnapshot | undefined {
   )
     return;
   const pairs = new Set<number>();
-  for (let k = 0; k < s['bonds'].length; k += 4) {
-    const [a, b, length, active] = s['bonds'].slice(k, k + 4) as [
-      number,
-      number,
-      number,
-      number,
-    ];
+  const bonds = s['bonds'];
+  for (let k = 0; k < bonds.length; k += 4) {
+    // Read in place: no array allocated per bond.
+    const a = bonds[k]!;
+    const b = bonds[k + 1]!;
+    const length = bonds[k + 2]!;
+    const active = bonds[k + 3]!;
     const key = a * SCULPT_LIMIT + b;
     if (
       !Number.isInteger(a) ||
@@ -87,12 +91,12 @@ export function parseSculpture(input: unknown): SculptSnapshot | undefined {
   }
   return {
     version: 1,
-    positions: [...s['positions']],
-    velocities: [...s['velocities']],
-    materials: [...s['materials']],
-    temperatures: [...s['temperatures']],
-    fired: [...s['fired']],
-    bonds: [...s['bonds']],
+    positions: s['positions'].slice(),
+    velocities: s['velocities'].slice(),
+    materials: s['materials'].slice(),
+    temperatures: s['temperatures'].slice(),
+    fired: s['fired'].slice(),
+    bonds: bonds.slice(),
     radius: s['radius'],
   };
 }
