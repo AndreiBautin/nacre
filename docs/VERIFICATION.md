@@ -1,5 +1,16 @@
 # Acceptance evidence
 
+## Sculpting toolkit
+
+The main toolbar now offers Sculpt, Knife, Pinch and Smooth. Pinch gathers local
+particles toward the view axis; Smooth relaxes intact-bond neighbourhoods. These
+are continuous local geometry edits with per-stroke Undo and material saves.
+Thermal service routes and the archived projectile modules stay compatible but
+are outside the main UI import graph. Native local Chrome checks on paused Clay
+confirmed both gestures changed the rendered surface and each Undo restored it.
+The public deployment, gate and final acceptance are recorded in the control
+receipt after completion.
+
 ## Continuous knife interaction
 
 The prior knife held the simulation while tracing a stroke, then serialized a

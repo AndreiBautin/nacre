@@ -170,6 +170,19 @@ Cut-save scheduling tests verify that no serialization happens before the frame
 opportunity, repeated cuts coalesce to the latest state, and a lifecycle flush
 invalidates old callbacks even when a new workspace queues another edit.
 
+## Direct sculpting brushes
+
+`sculpt-brush.test.ts` exercises actual Pinch and Smooth outcomes: gathering in
+the view plane, reduced neighbourhood roughness, untouched distant particles,
+no new bonds between disconnected pieces, preserved matter/thermal identities,
+valid bounds and a changed frame that remains edited under the solver. The real
+folded seed has an empty centre; the integration fixture aims at a real particle
+like the browser picker rather than accidentally checking an empty-space miss.
+`sculpt-frame.test.ts` verifies continuous contacts, paused brush edits without
+gravity, hidden input and isolation from the hand/pull operation. Native preview
+checks cover both brushes and one Undo per stroke on paused Clay. Final public
+acceptance is recorded separately in the control receipt.
+
 ## Deliberately not tested
 
 CSS layout and the playground's inline pointer handlers are checked through

@@ -23,12 +23,17 @@ two injected frame callbacks so serialization no longer blocks the first edited
 frame. Workspace switches, Undo, hiding and page exit flush immediately and
 invalidate stale callbacks. Browser saves remain the durable source of truth.
 
-Fire/frost ray-pick an actual particle, rejecting empty-space clicks. Their
-bounded geometry travels through `platform/sculpt-service.ts` to
-`server/worker.ts` and `core/sculpt-tools.ts`, modifying a local impact
-neighborhood. Their response must retain particle count and identities.
-Simulation pauses during these requests; a copied checkpoint precedes adoption.
-`ui/sculpt-tool-view.ts` supplies projectile and confirmed impact feedback.
+`core/sculpt-brush.ts` implements Pinch and Smooth as local particle edits.
+`PhysicalSculpture.brush` refreshes the same particle frame used by the renderer.
+The main UI feeds held pointer contacts into that brush API, then runs ordinary
+physics separately; brush contact never also becomes the Sculpt pull operation.
+One pre-stroke checkpoint and the existing per-material save path retain edits.
+Explicit brush strokes work while paused; gravity remains paused. Releasing,
+changing tools, switching materials or leaving the page ends the owned stroke.
+
+The older fire/frost service, protocol and projectile-view modules remain in
+source and tests for compatibility. They are outside the main playground import
+graph. The main toolbar exposes Sculpt, Knife, Pinch and Smooth.
 Cutting keeps the normal mouse pointer with no overlay, stroke line, trail or
 knife model, even during a drag. Geometry and physics own the resulting
 press-to-release separation. `core/sculpt-tools.ts` severs bonds using a

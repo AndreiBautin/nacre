@@ -1,27 +1,27 @@
 # NACRE
 
-Pick Slime, Clay or Ice and work with one material at a time. Shape it by hand,
-drag a minimal cutting cursor through it, or aim fireballs and frost at its surface.
-No login; each material autosaves independently in this browser. Undo keeps the
-pre-edit sculpture.
+Pick Slime, Clay or Ice and work with one material at a time. Pull it with
+Sculpt, slice it with Knife, gather ridges with Pinch, or soften bumps with Smooth.
+No login; each material autosaves independently in this browser. One Undo step
+restores a complete stroke.
 
 Run `start-app.bat`, then open http://127.0.0.1:4386/.
 Requires Node 24 and a current desktop browser with WebGPU. For development,
 `npm ci` then `npm run dev` uses the same pinned port. `npm run verify` is the gate.
 
-The browser animates bounded particles under gravity. The same-origin backend
-computes localized blade cuts and thermal impacts from a validated snapshot; it
-does not store your artwork. Slime stretches and rejoins, clay yields and keeps
-dents, ice bonds fracture, and refreezing bonds nearby melted ice in its new shape.
+The browser edits real bounded particles and their bonds, with continuous local
+brushes and immediate through-cuts. Saves retain the resulting geometry and
+motion. Slime stretches and rejoins, clay yields, and ice retains a firmer response.
+The same-origin stateless backend retains validated knife and thermal-impact APIs
+for compatibility; it does not store your artwork.
 
-Drag with Sculpt to shape, right-drag to orbit, and scroll to zoom. Bottom choices
-switch between separately saved materials. Tool choices equip without applying
-an effect: drag Knife across the material, or click its surface to cast Fireball
-or Frost. Tools use a consistent balanced strength, with no power dropdown.
-Missed shots leave the artwork unchanged.
+Tools equip without changing matter. Left-drag the material to work it, right-drag
+to orbit, and scroll to zoom. The normal mouse pointer stays visible. Bottom tabs
+restore each separately saved material. Pause holds gravity while still allowing
+explicit brush edits. No dropdowns, spell projectiles or canned test buttons.
 Keys 1–3 select materials, P inspects particles, Space pauses and R resets with
 Undo available. Reduced motion starts paused; hidden tabs stop simulation/GPU work
-and cancel unfinished tests.
+and end active gestures.
 
 The public Site is:
 https://liquid-sculpture-studio.andreibautin94.chatgpt.site.

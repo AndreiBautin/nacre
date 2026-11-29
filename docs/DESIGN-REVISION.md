@@ -1,5 +1,15 @@
 # Current direction: NACRE
 
+## November 28 ? sculpting toolkit
+
+The approved main toolbar is Sculpt, Knife, Pinch and Smooth. This supersedes
+Fireball/Frost below. Pinch gathers ridges and points; Smooth softens local bumps.
+Both are continuous direct brush gestures over real particle geometry. Keep the
+normal pointer, minimal tabs, existing independent saves and one Undo per stroke.
+No spells, visible tool model, stroke trail, dropdown or canned effect button.
+The thermal API and archive stay compatible internally. Explicit brushing works
+while paused without starting gravity.
+
 # November 28 — one material and direct tools
 
 This supersedes the mixed-material main playground below. Slime, Clay and Ice

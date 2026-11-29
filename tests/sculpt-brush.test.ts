@@ -260,21 +260,11 @@ describe('pinch', () => {
   it('pinches the real slime seed without moving particles outside the radius', () => {
     const before = createMaterialSculpture('slime');
     const state = clone(before);
-    let cx = 0;
-    let cy = 0;
-    let cz = 0;
-    for (let i = 0; i < state.materials.length; i++) {
-      cx += state.positions[i * 3]!;
-      cy += state.positions[i * 3 + 1]!;
-      cz += state.positions[i * 3 + 2]!;
-    }
+    // The folded seed's centre is empty; aim at an actual surface particle,
+    // just as the browser's picker does, rather than testing a miss.
     const brush: SculptBrush = {
       kind: 'pinch',
-      point: [
-        cx / state.materials.length,
-        cy / state.materials.length,
-        cz / state.materials.length,
-      ],
+      point: [state.positions[0]!, state.positions[1]!, state.positions[2]!],
       normal: [0, 1, 0],
       radius: 0.35,
     };

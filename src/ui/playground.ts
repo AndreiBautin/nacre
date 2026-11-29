@@ -4,7 +4,6 @@ import {
   PhysicalSculpture,
   type SculptSnapshot,
 } from '../core/physical-sculpture';
-import { requestSculptTool } from '../platform/sculpt-service';
 import type { SculptTool } from '../core/sculpt-tools';
 import { projectCutStroke } from '../core/cut-stroke';
 import { cutSculpture } from '../core/immediate-cut';
@@ -13,7 +12,7 @@ import {
   createMaterialSculpture,
   type WorkspaceMaterial,
 } from '../core/material-workspaces';
-import { createSculptToolView, type EquippedTool } from './sculpt-tool-view';
+import type { SculptBrushKind } from '../core/sculpt-brush';
 import {
   readMaterialSculpture,
   saveMaterialSculpture,
@@ -36,24 +35,27 @@ import {
 } from './playground-failure';
 import { createPlaygroundEntry } from './playground-entry';
 import { createMaterialPointer } from './playground-input';
+import { advanceSculptFrame } from './sculpt-frame';
 import { MaterialRenderer } from '../platform/material-renderer';
 import { runtime } from '../platform/runtime';
 import { createLogger } from '../platform/logger';
 import { environment, parseConfig } from '../platform/config';
 
+type EquippedTool = 'hand' | 'knife' | SculptBrushKind;
+
 const root = document.querySelector<HTMLDivElement>('#app');
 if (!root) throw new Error('Missing application mount.');
 const materialHints: Readonly<Record<string, string>> = {
   slime: 'Stretch · Slice · Rejoin',
-  clay: 'Shape · Cut · Fire',
-  ice: 'Fracture · Melt · Refreeze',
+  clay: 'Shape \u00b7 Pinch \u00b7 Smooth',
+  ice: 'Carve \u00b7 Refine \u00b7 Polish',
 };
 root.innerHTML = `<main class="playground" aria-label="NACRE material playground">
   <canvas id="material-stage" aria-label="Interactive material. Drag to shape it. Right-drag to orbit. Scroll to zoom."></canvas>
   <header class="playground-header"><a id="portfolio-return" class="portfolio-return" href="https://andreibautin.github.io/#nacre" aria-label="Return to NACRE in the portfolio" title="Back to portfolio"></a><a class="playground-brand" href="./?playground=1">NACRE</a><div class="playground-edition">INTERACTIVE MATERIALS</div></header>
   <div class="playground-actions"><button id="material-reset" aria-label="Reset material" title="Reset">↺</button><button id="material-pause" aria-label="Pause simulation" title="Pause">Ⅱ</button><button id="material-particles" aria-label="Show simulation particles" aria-pressed="false" title="Show particles (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="8" r="1.4"/><circle cx="16" cy="5" r="1.4"/><circle cx="12" cy="13" r="1.4"/><circle cx="18" cy="18" r="1.4"/><circle cx="5" cy="18" r="1.4"/></svg></button><button id="material-fullscreen" aria-label="Enter fullscreen" title="Fullscreen">⛶</button></div>
   <div class="playground-caption"><h1 id="material-name"></h1><p id="material-hint"></p></div>
-  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['hand', 'knife', 'fire', 'frost'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'hand'}">${{ hand: 'Sculpt', knife: 'Knife', fire: 'Fireball', frost: 'Frost' }[tool]}</button>`).join('')}</div><div class="test-options"><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
+  <section class="sculpt-tests" aria-label="Equip a tool"><div class="test-actions">${(['hand', 'knife', 'pinch', 'smooth'] as const).map((tool) => `<button data-tool="${tool}" aria-pressed="${tool === 'hand'}">${{ hand: 'Sculpt', knife: 'Knife', pinch: 'Pinch', smooth: 'Smooth' }[tool]}</button>`).join('')}</div><div class="test-options"><button id="sculpt-undo" disabled>Undo</button></div><p id="test-status" role="status" aria-live="polite"></p></section>
   <nav class="material-dock" aria-label="Materials">${playgroundScenes.map((scene, index) => `<button type="button" data-material="${scene.id}" title="${scene.name} (${index + 1})" aria-pressed="false"><span>${scene.name}</span><small>${materialHints[scene.id]}</small></button>`).join('')}</nav>
   <div class="playground-status" id="material-status" role="status">CONNECTING TO GPU</div>
   <a class="playground-help" href="./?studio=legacy">SCULPTURE ARCHIVE ↗</a>
@@ -103,33 +105,21 @@ const histories = new Map<WorkspaceMaterial, SculptHistory>();
 let undo = new SculptHistory();
 histories.set(material, undo);
 let equipped: EquippedTool = 'hand';
-const toolView = createSculptToolView(
-  root.querySelector<HTMLElement>('.playground')!,
-  reduced.matches,
-);
 let toolStroke: { id: number; from: { x: number; y: number } } | undefined;
-let pending: AbortController | undefined;
-let toolCursor: { x: number; y: number } | undefined;
 let lastSaved = 0;
 const testStatus = element('test-status');
 const undoButton = element<HTMLButtonElement>('sculpt-undo');
 const testButtons = [
   ...root.querySelectorAll<HTMLButtonElement>('[data-tool]'),
 ];
-function cancelTest(): void {
-  const controller = pending;
-  pending = undefined;
-  controller?.abort();
+function cancelTools(): void {
   const held = toolStroke?.id;
   toolStroke = undefined;
   releaseCapture(held);
-  toolView.cancel();
   testButtons.forEach((button) => {
     button.disabled = !healthy;
   });
   undoButton.disabled = !healthy || undo.length === 0;
-  if (controller)
-    testStatus.textContent = 'Tool canceled. Sculpture kept unchanged.';
 }
 const cutSave = createPaintSave(
   (callback) => runtime.frame(callback),
@@ -153,7 +143,6 @@ function adoptSculpture(snapshot: SculptSnapshot): void {
   const held = toolStroke?.id;
   toolStroke = undefined;
   releaseCapture(held);
-  toolView.cancel();
   const filter = engine.brushMaterial;
   engine = new PhysicalSculpture(snapshot);
   engine.brushMaterial = filter;
@@ -166,7 +155,8 @@ function replaceSculpture(snapshot: SculptSnapshot): void {
   persist();
 }
 undoButton.addEventListener('click', () => {
-  if (pending || !stageFailure.acceptSolverCommand()) return;
+  if (!stageFailure.acceptSolverCommand()) return;
+  finishBrush();
   const previous = undo.restore();
   if (previous) {
     replaceSculpture(previous);
@@ -176,13 +166,13 @@ undoButton.addEventListener('click', () => {
 });
 for (const button of testButtons)
   button.addEventListener('click', () => {
-    if (pending || !stageFailure.acceptSolverCommand()) return;
-    cancelTest();
+    if (!stageFailure.acceptSolverCommand()) return;
+    finishBrush();
+    cancelTools();
     engine.release();
     releaseCapture(pointers.discard());
     toolStroke = undefined;
     equipped = button.dataset['tool'] as EquippedTool;
-    toolView.equip(equipped);
     testButtons.forEach((entry) =>
       entry.setAttribute('aria-pressed', String(entry === button)),
     );
@@ -193,87 +183,52 @@ function toolHint(): string {
     ? 'Drag to sculpt · Right-drag to orbit'
     : equipped === 'knife'
       ? 'Drag to slice'
-      : 'Click the material to aim and cast';
+      : equipped === 'pinch'
+        ? 'Drag to pinch a ridge or point'
+        : 'Brush to soften bumps and blend the surface';
 }
-async function runTool(tool: SculptTool, x: number, y: number): Promise<void> {
-  if (pending || !stageFailure.acceptSolverCommand()) return;
+function runKnife(tool: Extract<SculptTool, { kind: 'knife' }>): void {
+  if (!stageFailure.acceptSolverCommand()) return;
   engine.release();
   releaseCapture(pointers.discard());
-  // A cut changes browser-owned matter immediately using the same rules as the
-  // service. Its interaction must never wait for a network round trip.
-  if (tool.kind === 'knife') {
-    const result = cutSculpture(engine.state, tool);
-    toolView.cancel();
-    if (!result) {
-      testStatus.textContent =
-        'No material touched. Aim through the sculpture.';
-      return;
-    }
-    checkpoint();
-    adoptSculpture(result);
-    cutSave.request();
-    testStatus.textContent = 'Keep sculpting, or Undo.';
+  const result = cutSculpture(engine.state, tool);
+  if (!result) {
+    testStatus.textContent = 'No material touched. Aim through the sculpture.';
     return;
   }
-  const controller = new AbortController();
-  pending = controller;
-  testButtons.forEach((button) => {
-    button.disabled = true;
-  });
-  undoButton.disabled = true;
-  testStatus.textContent = 'Applying…';
-  const castStarted = performance.now();
-  toolView.launch(x, y);
-  const timer = window.setTimeout(() => controller.abort(), 8000);
-  try {
-    const result = await requestSculptTool(
-      engine.state,
-      tool,
-      'hard',
-      controller.signal,
-    );
-    if (!reduced.matches) {
-      const remaining = 520 - (performance.now() - castStarted);
-      if (remaining > 0)
-        await new Promise<void>((resolve) =>
-          window.setTimeout(resolve, remaining),
-        );
-    }
-    if (pending !== controller || controller.signal.aborted) return;
-    const changed = (
-      ['positions', 'velocities', 'bonds', 'temperatures', 'fired'] as const
-    ).some(
-      (key) =>
-        result[key].length !== engine.state[key].length ||
-        result[key].some((value, index) => value !== engine.state[key][index]),
-    );
-    if (!changed) {
-      toolView.cancel();
-      testStatus.textContent =
-        'No material touched. Aim through the sculpture.';
-      return;
-    }
-    checkpoint();
-    replaceSculpture(result);
-    toolView.impact(x, y);
-    if (toolCursor) toolView.move(toolCursor.x, toolCursor.y, false);
-    testStatus.textContent = 'Keep sculpting, or Undo.';
-  } catch {
-    if (pending === controller) {
-      testStatus.textContent =
-        'Tool unavailable. Sculpture kept unchanged; try again.';
-      toolView.cancel();
-    }
-  } finally {
-    window.clearTimeout(timer);
-    if (pending === controller) {
-      pending = undefined;
-      testButtons.forEach((button) => {
-        button.disabled = !healthy;
-      });
-      undoButton.disabled = !healthy || undo.length === 0;
-    }
-  }
+  checkpoint();
+  adoptSculpture(result);
+  cutSave.request();
+  testStatus.textContent = 'Keep sculpting, or Undo.';
+}
+function isBrush(): boolean {
+  return equipped === 'pinch' || equipped === 'smooth';
+}
+function markBrushChange(changed: boolean): void {
+  if (!changed) return;
+  needsDraw = true;
+  geometryDirty = true;
+  testStatus.textContent = 'Keep sculpting, or Undo.';
+}
+function applyBrushes(seconds: number): void {
+  if (!isBrush()) return;
+  markBrushChange(
+    advanceSculptFrame(
+      engine,
+      pointers,
+      equipped,
+      true,
+      seconds,
+      cameraBasis(camera).forward,
+    ),
+  );
+}
+function finishBrush(pointerId?: number): void {
+  if (!isBrush()) return;
+  const held = pointers.end(pointerId);
+  applyBrushes(1 / 60);
+  releaseCapture(held);
+  engine.release();
 }
 const camera: Camera = { yaw: 0.35, pitch: 0.23, distance: 6.4, targetY: -0.5 };
 const pointers = createMaterialPointer();
@@ -311,8 +266,7 @@ let samples = 0;
 let elapsed = 0;
 function failure(message: string): void {
   healthy = false;
-  cancelTest();
-  toolView.leave();
+  cancelTools();
   entry.failed();
   if (stageFailure.enter(message)) log('error', 'gpu_failure');
 }
@@ -328,7 +282,8 @@ function pauseLabel(): void {
 function select(id: string): void {
   if (!stageFailure.acceptSolverCommand()) return;
   const next = resolvePlaygroundScene(id);
-  cancelTest();
+  finishBrush();
+  cancelTools();
   persist();
   material = next.id as WorkspaceMaterial;
   engine = new PhysicalSculpture(
@@ -410,9 +365,8 @@ function releaseCapture(pointerId: number | undefined): void {
     canvas.releasePointerCapture(pointerId);
 }
 canvas.addEventListener('pointerdown', (event) => {
-  if (pending || !stageFailure.acceptSolverCommand()) return;
-  toolCursor = { x: event.clientX, y: event.clientY };
-  if (toolStroke) return;
+  if (!stageFailure.acceptSolverCommand()) return;
+  if (toolStroke || pointers.ownerId !== undefined) return;
   if (!pointers.acceptsDown(event.pointerId, event.button)) return;
   if (event.button === 0) {
     const rect = canvas.getBoundingClientRect();
@@ -442,32 +396,17 @@ canvas.addEventListener('pointerdown', (event) => {
         plane = p;
       }
     }
-    if (equipped !== 'hand') {
-      if (!Number.isFinite(best) && equipped !== 'knife') {
-        testStatus.textContent = 'Aim at the material.';
-        return;
-      }
+    if (equipped === 'knife') {
       engine.release();
-      if (equipped === 'knife') {
-        toolStroke = {
-          id: event.pointerId,
-          from: { x: event.clientX, y: event.clientY },
-        };
-        canvas.setPointerCapture(event.pointerId);
-        toolView.move(event.clientX, event.clientY, true);
-      } else {
-        toolView.move(event.clientX, event.clientY, false);
-        void runTool(
-          {
-            kind: equipped,
-            point: plane,
-            direction: ray.direction,
-            radius: 0.65,
-          },
-          event.clientX,
-          event.clientY,
-        );
-      }
+      toolStroke = {
+        id: event.pointerId,
+        from: { x: event.clientX, y: event.clientY },
+      };
+      canvas.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (isBrush() && !Number.isFinite(best)) {
+      testStatus.textContent = 'Aim at the material.';
       return;
     }
     checkpoint();
@@ -485,16 +424,12 @@ canvas.addEventListener('pointerdown', (event) => {
 canvas.addEventListener('pointermove', (event) => {
   if (!stageFailure.acceptSolverCommand()) return;
   if (toolStroke && event.pointerId !== toolStroke.id) return;
-  toolCursor = { x: event.clientX, y: event.clientY };
-  toolView.move(event.clientX, event.clientY, !!toolStroke);
-  if (pending) return;
   if (toolStroke) {
     return;
   }
   const kind = pointers.moveKind(event.pointerId);
   if (kind === 'ignore') return;
   if (kind === 'orbit') {
-    toolView.leave();
     const delta = pointers.orbitMove(event.clientX, event.clientY);
     needsDraw = true;
     camera.yaw -= delta.dx * 0.006;
@@ -504,7 +439,6 @@ canvas.addEventListener('pointermove', (event) => {
     );
     return;
   }
-  if (equipped !== 'hand') return;
   pointers.contactMove({
     pointerId: event.pointerId,
     button: event.button,
@@ -532,8 +466,13 @@ function release(event: PointerEvent): void {
         : undefined;
     toolStroke = undefined;
     releaseCapture(stroke.id);
-    toolView.move(event.clientX, event.clientY, false);
-    if (tool) void runTool(tool, event.clientX, event.clientY);
+    if (tool?.kind === 'knife') runKnife(tool);
+    return;
+  }
+  if (isBrush()) {
+    if (pointers.ownerId !== event.pointerId) return;
+    finishBrush(event.pointerId);
+    cutSave.request();
     return;
   }
   releaseCapture(pointers.end(event.pointerId));
@@ -543,9 +482,13 @@ function release(event: PointerEvent): void {
 canvas.addEventListener('pointerup', release);
 canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('lostpointercapture', (event) => {
+  if (isBrush() && pointers.ownerId === event.pointerId) {
+    finishBrush(event.pointerId);
+    cutSave.request();
+    return;
+  }
   if (toolStroke?.id === event.pointerId) {
     toolStroke = undefined;
-    toolView.cancel();
   }
   releaseCapture(pointers.end(event.pointerId));
 });
@@ -553,7 +496,12 @@ canvas.addEventListener(
   'wheel',
   (event) => {
     event.preventDefault();
-    if (!stageFailure.acceptSolverCommand() || toolStroke || pending) return;
+    if (
+      !stageFailure.acceptSolverCommand() ||
+      toolStroke ||
+      (isBrush() && pointers.dragging)
+    )
+      return;
     needsDraw = true;
     camera.distance = Math.max(
       4,
@@ -563,7 +511,7 @@ canvas.addEventListener(
   { passive: false },
 );
 function resetMaterial(): void {
-  if (pending || !stageFailure.acceptSolverCommand()) return;
+  if (!stageFailure.acceptSolverCommand()) return;
   checkpoint();
   replaceSculpture(createMaterialSculpture(material));
   needsDraw = true;
@@ -586,21 +534,20 @@ bindMaterialShortcuts(
   }),
 );
 canvas.addEventListener('pointerleave', () => {
-  toolCursor = undefined;
-  toolView.leave();
   pointers.leave();
 });
 window.addEventListener('blur', () => {
-  toolCursor = undefined;
+  finishBrush();
+  persist();
   const held = toolStroke?.id;
   toolStroke = undefined;
   releaseCapture(held);
-  toolView.cancel();
   releaseCapture(pointers.end());
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    cancelTest();
+    finishBrush();
+    cancelTools();
     releaseCapture(pointers.hide());
     engine.release();
     persist();
@@ -614,10 +561,10 @@ reduced.addEventListener('change', () => {
   }
 });
 select(new URL(location.href).searchParams.get('scene') ?? 'slime');
-window.addEventListener('pagehide', (event) => {
+window.addEventListener('pagehide', () => {
+  finishBrush();
   persist();
-  cancelTest();
-  if (!event.persisted) toolView.dispose();
+  cancelTools();
 });
 pauseLabel();
 void MaterialRenderer.create(canvas, failure)
@@ -646,13 +593,16 @@ void MaterialRenderer.create(canvas, failure)
           needsDraw = true;
         }
         try {
-          const gesture = pointers.frame(paused || !!pending);
-          if (gesture.run) {
-            if (gesture.steps.length) {
-              for (const input of gesture.steps)
-                engine.step(dt / gesture.steps.length, input);
-            } else engine.step(dt);
-          }
+          markBrushChange(
+            advanceSculptFrame(
+              engine,
+              pointers,
+              equipped,
+              paused,
+              dt,
+              cameraBasis(camera).forward,
+            ),
+          );
           if (!paused || needsDraw) {
             renderer.draw(
               engine.frame,
@@ -665,7 +615,7 @@ void MaterialRenderer.create(canvas, failure)
             entry.presented();
           }
           samples++;
-          if (now - lastSaved > 3000 && !pending && !cutSave.pending) {
+          if (now - lastSaved > 3000 && !cutSave.pending) {
             persist();
             lastSaved = now;
           }
